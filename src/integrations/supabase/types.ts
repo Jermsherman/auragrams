@@ -663,12 +663,34 @@ export type Database = {
     }
     Functions: {
       auralink_badge_hidden: { Args: { _page_id: string }; Returns: boolean }
+      can_view_aura: { Args: { _aura_id: string }; Returns: boolean }
       consume_assistant_message: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_follow_counts: { Args: { _profile_id: string }; Returns: Json }
       get_plan_usage: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_public_profile_by_username: {
+        Args: { _username: string }
+        Returns: {
+          avatar_url: string
+          created_at: string
+          display_name: string
+          id: string
+          username: string
+        }[]
+      }
+      get_public_profiles: {
+        Args: { _ids: string[] }
+        Returns: {
+          avatar_url: string
+          created_at: string
+          display_name: string
+          id: string
+          username: string
+        }[]
+      }
       get_shareable_auras: { Args: { _ids: string[] }; Returns: Json }
       insights_cutoff: { Args: Record<PropertyKey, never>; Returns: string }
       is_username_available: { Args: { _username: string }; Returns: boolean }

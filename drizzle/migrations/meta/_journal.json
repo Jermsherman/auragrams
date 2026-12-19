@@ -15,6 +15,13 @@
       "when": 1797656977854,
       "tag": "0001_plans_and_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797657563051,
+      "tag": "0002_tighten_public_read_rules",
+      "breakpoints": true
     }
   ]
 }

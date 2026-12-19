@@ -29,20 +29,22 @@ export type PublicProfile = {
   created_at: string;
 };
 
+// Profile rows are owner-only. Public cards come from narrow database
+// functions that return just the safe columns for the exact profiles asked for.
+const rpc = (name: string, args: Record<string, unknown>) =>
+  (supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+  }).rpc(name, args);
+
 export async function getPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
-  const { data } = await t("public_profiles")
-    .select("id,username,display_name,avatar_url,created_at")
-    .ilike("username", username)
-    .maybeSingle();
-  return (data as PublicProfile) ?? null;
+  const { data } = await rpc("get_public_profile_by_username", { _username: username });
+  return ((data ?? []) as PublicProfile[])[0] ?? null;
 }
 
 export async function getPublicProfilesByIds(ids: string[]): Promise<Record<string, PublicProfile>> {
   const unique = Array.from(new Set(ids)).filter(Boolean);
   if (!unique.length) return {};
-  const { data } = await t("public_profiles")
-    .select("id,username,display_name,avatar_url,created_at")
-    .in("id", unique);
+  const { data } = await rpc("get_public_profiles", { _ids: unique });
   const map: Record<string, PublicProfile> = {};
   for (const p of (data ?? []) as PublicProfile[]) map[p.id] = p;
   return map;
@@ -154,10 +156,10 @@ export async function deleteComment(id: string) {
 export type FollowState = { followers: number; following: number; isFollowing: boolean };
 
 export async function getFollowState(profileId: string, viewerId?: string | null): Promise<FollowState> {
-  const [{ count: followers }, { count: following }] = await Promise.all([
-    t("follows").select("id", { count: "exact", head: true }).eq("following_id", profileId),
-    t("follows").select("id", { count: "exact", head: true }).eq("follower_id", profileId),
-  ]);
+  // Follow records are only readable by the people in them; totals come from
+  // a database function that returns numbers only.
+  const { data: counts } = await rpc("get_follow_counts", { _profile_id: profileId });
+  const { followers, following } = (counts ?? {}) as { followers?: number; following?: number };
   let isFollowing = false;
   if (viewerId && viewerId !== profileId) {
     const { data } = await t("follows")
