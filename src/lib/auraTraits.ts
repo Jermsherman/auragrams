@@ -117,6 +117,14 @@ function cap(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
+/** The retired Charge reading's weight in the tier score. It is no longer a
+ *  trait or shown anywhere; it stays in the score only so Auras saved before
+ *  its removal keep the tier they had. */
+function legacyChargeRarity(energy: number): number {
+  const e = Math.max(0, Math.min(100, Math.round(energy)));
+  return Math.min(0.85, Math.pow(Math.abs(e - 55) / 55, 1.2) + 0.12);
+}
+
 function weightTrait(density?: string): { value: string; rarity: number; detail: string } {
   const d = (density ?? "").toLowerCase();
   if (d.includes("sparse") || d.includes("air"))
@@ -276,8 +284,12 @@ export function computeAuraTraits(track: TraitInput): AuraTraits {
 
   // Tier = blend of mean rarity + the top-two outliers, so a single genuine
   // outlier can lift the sheet without letting the mid values drag it down.
-  const mean = traits.reduce((a, t) => a + t.rarity, 0) / traits.length;
-  const sorted = [...traits].map((t) => t.rarity).sort((a, b) => b - a);
+  const rarities = [
+    ...traits.map((t) => t.rarity),
+    legacyChargeRarity(track.energy ?? track.energyLevel ?? 50),
+  ];
+  const mean = rarities.reduce((a, r) => a + r, 0) / rarities.length;
+  const sorted = [...rarities].sort((a, b) => b - a);
   const topTwo = (sorted[0] + sorted[1]) / 2;
   const rarityScore = Math.min(0.99, mean * 0.6 + topTwo * 0.4);
   const { tier, color } = tierFromScore(rarityScore);

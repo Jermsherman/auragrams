@@ -370,4 +370,11 @@ describe("no energy rating", () => {
     expect(sheet.traits.map((t) => t.id)).not.toContain("charge");
     expect(JSON.stringify(sheet.traits)).not.toMatch(/charge|energy/i);
   });
+
+  it("saved Auras keep their tier: the retired reading still weighs in the score, unseen", () => {
+    const score = (energy: number) => computeAuraTraits({ id: "x", palette: "warm", energy }).rarityScore;
+    // Values the sheet gave before the Charge trait was removed.
+    expect(score(99)).toBeCloseTo(0.5328571428571429, 12);
+    expect(score(55)).toBeCloseTo(0.3602857142857143, 12);
+  });
 });

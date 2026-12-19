@@ -214,11 +214,18 @@ export function OrbVisual({
     };
     const reduced = prefersReducedMotion();
     const motionK = reduced ? 0.3 : 1;
-    let quietFrames = 0;
+    let quietMs = 0;
+    let lastTick = 0;
     let sparklePhase = 0;
     const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-    const tick = () => {
+    const tick = (now: number) => {
+      // Smoothing rates are written per 60 fps frame and rescaled to the real
+      // interval, so the orb settles in the same time on any display.
+      const dt = lastTick ? now - lastTick : 1000 / 60;
+      lastTick = now;
+      const frames = Math.min(6, Math.max(0.25, dt / (1000 / 60)));
+      const k = (perFrame: number) => 1 - Math.pow(1 - perFrame, frames);
       if (!visibleRef.current) return;
       let vol = 0;
       let bass = 0;
@@ -276,9 +283,9 @@ export function OrbVisual({
       // Silence or pause: let everything fall back to neutral, then hand the
       // orb to its idle breathing instead of holding a frozen reading.
       const sounding = vol > 0.004 || peak > 0.012 || trans > 0.02;
-      quietFrames = sounding ? 0 : quietFrames + 1;
+      quietMs = sounding ? 0 : quietMs + dt;
       const settled =
-        quietFrames > 24 &&
+        quietMs > 400 &&
         Math.abs(scale - 1) < 0.003 &&
         Math.abs(bassHalo - 1) < 0.004 &&
         burst < 0.01;
@@ -296,12 +303,12 @@ export function OrbVisual({
       audioLiveRef.current = true;
 
       // Lerp envelopes
-      scale += (tScale - scale) * 0.18;
-      glow += (tGlow - glow) * 0.18;
-      bassHalo += (tBass - bassHalo) * 0.22;
-      shimmer += (tShim - shimmer) * 0.2;
-      deform += (tDeform - deform) * 0.28;
-      burst = Math.max(burst * 0.86, trans * (reduced ? 0.4 : 1));
+      scale += (tScale - scale) * k(0.18);
+      glow += (tGlow - glow) * k(0.18);
+      bassHalo += (tBass - bassHalo) * k(0.22);
+      shimmer += (tShim - shimmer) * k(0.2);
+      deform += (tDeform - deform) * k(0.28);
+      burst = Math.max(burst * Math.pow(0.86, frames), trans * (reduced ? 0.4 : 1));
 
       el.style.setProperty("--orb-scale", scale.toFixed(3));
       el.style.setProperty("--orb-glow", glow.toFixed(3));

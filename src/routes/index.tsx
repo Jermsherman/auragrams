@@ -134,7 +134,7 @@ function Index() {
               </h2>
               <p className="mt-4 text-muted-foreground">
                 An Aura is a living visual identity generated from your music&apos;s mood,
-                energy, key, rhythm, and atmosphere.
+                key, rhythm, and atmosphere.
               </p>
             </div>
 
