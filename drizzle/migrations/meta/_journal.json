@@ -22,6 +22,34 @@
       "when": 1797657563051,
       "tag": "0002_tighten_public_read_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797658422156,
+      "tag": "0003_payment_access_and_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797658602877,
+      "tag": "0004_payment_event_ordering",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797658707173,
+      "tag": "0005_payment_event_column_resolution",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797658760857,
+      "tag": "0006_payment_notification_recovery",
+      "breakpoints": true
     }
   ]
 }

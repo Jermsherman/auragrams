@@ -541,6 +541,108 @@ export type Database = {
           },
         ]
       }
+      payment_checkout_attempts: {
+        Row: {
+          environment: string
+          expires_at: string
+          price_id: string | null
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          expires_at: string
+          price_id?: string | null
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          environment?: string
+          expires_at?: string
+          price_id?: string | null
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payment_events: {
+        Row: {
+          environment: string
+          event_id: string
+          event_type: string
+          occurred_at: string
+          paid_end: string | null
+          snapshot: Json | null
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          event_id: string
+          event_type: string
+          occurred_at: string
+          paid_end?: string | null
+          snapshot?: Json | null
+          subscription_id: string
+        }
+        Update: {
+          environment?: string
+          event_id?: string
+          event_type?: string
+          occurred_at?: string
+          paid_end?: string | null
+          snapshot?: Json | null
+          subscription_id?: string
+        }
+        Relationships: []
+      }
+      payment_notifications: {
+        Row: {
+          access_end: string | null
+          artist_state: string
+          environment: string
+          id: string
+          kind: string
+          owner_state: string
+          plan: string
+          recovery_generation: number
+          run_id: string | null
+          subscription_id: string
+          transition_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_end?: string | null
+          artist_state?: string
+          environment: string
+          id?: string
+          kind: string
+          owner_state?: string
+          plan: string
+          recovery_generation?: number
+          run_id?: string | null
+          subscription_id: string
+          transition_key: string
+          user_id: string
+        }
+        Update: {
+          access_end?: string | null
+          artist_state?: string
+          environment?: string
+          id?: string
+          kind?: string
+          owner_state?: string
+          plan?: string
+          recovery_generation?: number
+          run_id?: string | null
+          subscription_id?: string
+          transition_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           allow_anonymous: boolean
@@ -583,6 +685,7 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          access_ended_at: string | null
           cancel_at_period_end: boolean
           created_at: string
           current_period_end: string | null
@@ -592,6 +695,7 @@ export type Database = {
           last_event_at: string | null
           paddle_customer_id: string
           paddle_subscription_id: string
+          paid_through_at: string | null
           price_id: string
           product_id: string
           status: string
@@ -600,6 +704,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          access_ended_at?: string | null
           cancel_at_period_end?: boolean
           created_at?: string
           current_period_end?: string | null
@@ -609,6 +714,7 @@ export type Database = {
           last_event_at?: string | null
           paddle_customer_id: string
           paddle_subscription_id: string
+          paid_through_at?: string | null
           price_id: string
           product_id: string
           status?: string
@@ -616,6 +722,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          access_ended_at?: string | null
           cancel_at_period_end?: boolean
           created_at?: string
           current_period_end?: string | null
@@ -625,6 +732,7 @@ export type Database = {
           last_event_at?: string | null
           paddle_customer_id?: string
           paddle_subscription_id?: string
+          paid_through_at?: string | null
           price_id?: string
           product_id?: string
           status?: string
@@ -662,8 +770,10 @@ export type Database = {
       }
     }
     Functions: {
+      apply_payment_event: { Args: { _event: Json }; Returns: Json }
       auralink_badge_hidden: { Args: { _page_id: string }; Returns: boolean }
       can_view_aura: { Args: { _aura_id: string }; Returns: boolean }
+      claim_payment_notice: { Args: { _id: string }; Returns: number }
       consume_assistant_message: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -696,6 +806,12 @@ export type Database = {
       is_username_available: { Args: { _username: string }; Returns: boolean }
       plan_for_user: { Args: { _auth_user_id: string }; Returns: string }
       plan_limit: { Args: { _key: string; _plan: string }; Returns: number }
+      reserve_payment_checkout:
+        | { Args: { _env: string; _user: string }; Returns: string }
+        | {
+            Args: { _env: string; _price: string; _user: string }
+            Returns: string
+          }
     }
     Enums: {
       [_ in never]: never

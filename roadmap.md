@@ -14,6 +14,12 @@ Plan: `.lovable/plan/auragram-from-aura-maker-to-the-artist-s-operating-suite-20
 - [x] Home, For Artists and guide copy use the new positioning line
 
 ## Phase 2 — Get paid
+- [x] Complete paid-through enforcement, live/test isolation and reliable payment updates
+- [x] Guard duplicate checkout and synchronize immediate plan changes
+- [x] Add event-driven owner purchase/cancellation alerts
+- [ ] Artist welcome/cancellation emails — waits on verified owner email domain
+- [x] Verify payment rules, pricing/billing screens and one owner-alert send
+- [ ] Full event-driven notification run — waits on intentional completed purchase and publishing for live events
 - [x] Free, Pro and Studio plans, checkout, Pricing and Billing pages
 - [x] Limits enforced on the server (Auras, AuraLinks, identities, insights history, badge, assistant messages)
 - [ ] Full test purchase, upgrade, yearly switch and cancel with a test card — needs a person (checkout cannot be automated)

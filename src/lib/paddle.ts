@@ -1,6 +1,7 @@
 // Browser side of checkout. The preview uses the test environment and the
 // published site the live one; which is decided by the token baked into the build.
-import { resolvePaddlePrice } from "@/lib/payments.functions";
+import { preparePlanCheckout } from "@/lib/payments.functions";
+import { supabase } from "@/integrations/supabase/client";
 import type { PriceId } from "@/lib/plans";
 
 const clientToken = import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"] as string | undefined;
@@ -34,7 +35,9 @@ export function initializePaddle(): Promise<void> {
     const script = document.createElement("script");
     script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
     script.onload = () => {
-      window.Paddle.Environment.set(getPaddleEnvironment() === "sandbox" ? "sandbox" : "production");
+      window.Paddle.Environment.set(
+        getPaddleEnvironment() === "sandbox" ? "sandbox" : "production",
+      );
       window.Paddle.Initialize({
         token: clientToken,
         eventCallback: (event: PaddleCheckoutEvent) => {
@@ -52,13 +55,22 @@ export function initializePaddle(): Promise<void> {
   return initPromise;
 }
 
-export async function openPlanCheckout(options: { priceId: PriceId; userId: string; email?: string | undefined }) {
+export async function openPlanCheckout(options: {
+  priceId: PriceId;
+  userId: string;
+  email?: string | undefined;
+}) {
   await initializePaddle();
-  const paddlePriceId = await resolvePaddlePrice({
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Sign in before choosing a plan");
+  const prepared = await preparePlanCheckout({
     data: { priceId: options.priceId, environment: getPaddleEnvironment() },
+    headers: { Authorization: `Bearer ${token}` },
   });
+  if (!prepared.ok) throw new Error(prepared.error);
   window.Paddle.Checkout.open({
-    items: [{ priceId: paddlePriceId, quantity: 1 }],
+    transactionId: prepared.transactionId,
     customer: options.email ? { email: options.email } : undefined,
     customData: { userId: options.userId },
     settings: {

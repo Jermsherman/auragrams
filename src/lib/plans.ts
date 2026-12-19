@@ -4,22 +4,51 @@
 
 export type PlanId = "free" | "pro" | "studio";
 export type BillingInterval = "month" | "year";
-export type LimitKey = "auras" | "auralinks" | "artist_profiles" | "assistant_daily" | "insights_days";
+export type LimitKey =
+  | "auras"
+  | "auralinks"
+  | "artist_profiles"
+  | "assistant_daily"
+  | "insights_days";
 
 /** null means unlimited. */
 export const PLAN_LIMITS: Record<PlanId, Record<LimitKey, number | null>> = {
   free: { auras: 3, auralinks: 1, artist_profiles: 1, assistant_daily: 10, insights_days: 7 },
   pro: { auras: null, auralinks: 3, artist_profiles: 3, assistant_daily: 100, insights_days: 90 },
-  studio: { auras: null, auralinks: null, artist_profiles: null, assistant_daily: 500, insights_days: null },
+  studio: {
+    auras: null,
+    auralinks: null,
+    artist_profiles: null,
+    assistant_daily: 500,
+    insights_days: null,
+  },
 };
 
 export const PLANS: Record<
   PlanId,
   { name: string; tagline: string; monthly: number; yearly: number; productId: string | null }
 > = {
-  free: { name: "Free", tagline: "Make your first Auras and one AuraLink.", monthly: 0, yearly: 0, productId: null },
-  pro: { name: "Pro", tagline: "For artists releasing music regularly.", monthly: 9, yearly: 79, productId: "pro_plan" },
-  studio: { name: "Studio", tagline: "Everything, with no ceilings.", monthly: 24, yearly: 199, productId: "studio_plan" },
+  free: {
+    name: "Free",
+    tagline: "Make your first Auras and one AuraLink.",
+    monthly: 0,
+    yearly: 0,
+    productId: null,
+  },
+  pro: {
+    name: "Pro",
+    tagline: "For artists releasing music regularly.",
+    monthly: 9,
+    yearly: 79,
+    productId: "pro_plan",
+  },
+  studio: {
+    name: "Studio",
+    tagline: "Everything, with no ceilings.",
+    monthly: 24,
+    yearly: 199,
+    productId: "studio_plan",
+  },
 };
 
 export const PLAN_ORDER: PlanId[] = ["free", "pro", "studio"];
@@ -48,17 +77,20 @@ export type SubscriptionLike = {
   product_id: string;
   status: string;
   current_period_end: string | null;
+  paid_through_at?: string | null;
+  access_ended_at?: string | null;
 };
-
-const PAST_DUE_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Whether a subscription still gives access: paid, in trial, retrying a failed payment, or cancelled but already paid for. */
 export function subscriptionGivesAccess(sub: SubscriptionLike, now: number = Date.now()): boolean {
-  const end = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
-  if (sub.status === "active" || sub.status === "trialing") return end === null || end > now;
-  if (sub.status === "past_due") return end === null || end > now - PAST_DUE_GRACE_MS;
-  if (sub.status === "canceled") return end !== null && end > now;
-  return false;
+  const end = sub.paid_through_at ? Date.parse(sub.paid_through_at) : null;
+  const ended = sub.access_ended_at ? Date.parse(sub.access_ended_at) : null;
+  return (
+    ["active", "trialing", "past_due", "canceled"].includes(sub.status) &&
+    end !== null &&
+    end > now &&
+    (ended === null || ended > now)
+  );
 }
 
 /** The best plan any of the account's subscriptions gives right now. */
@@ -87,7 +119,13 @@ export function insightsRangeLabel(plan: PlanId): string {
   return days === null ? "All time" : `Last ${days} days`;
 }
 
-export type UpgradeReason = "auras" | "auralinks" | "artist_profiles" | "assistant" | "insights" | "badge";
+export type UpgradeReason =
+  | "auras"
+  | "auralinks"
+  | "artist_profiles"
+  | "assistant"
+  | "insights"
+  | "badge";
 
 export const UPGRADE_COPY: Record<UpgradeReason, { title: string; body: string }> = {
   auras: {
@@ -112,14 +150,16 @@ export const UPGRADE_COPY: Record<UpgradeReason, { title: string; body: string }
   },
   badge: {
     title: "Hide the Auragram badge",
-    body: "On Pro and Studio you can remove the \"Made with Auragram\" badge from your AuraLink.",
+    body: 'On Pro and Studio you can remove the "Made with Auragram" badge from your AuraLink.',
   },
 };
 
 /** Reads the reason out of a database plan-limit error, or null for any other error. */
 export function planLimitReason(error: unknown): UpgradeReason | null {
   const message =
-    error && typeof error === "object" && "message" in error ? String((error as { message: unknown }).message) : "";
+    error && typeof error === "object" && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "";
   const match = /PLAN_LIMIT:(auras|auralinks|artist_profiles)/.exec(message);
   return match ? (match[1] as UpgradeReason) : null;
 }
