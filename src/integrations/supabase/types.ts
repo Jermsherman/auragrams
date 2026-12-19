@@ -21,18 +21,19 @@ export type Database = {
           bio: string | null
           created_at: string
           id: string
-          links: Json
+          links: NonNullable<Json>
           profile_image_url: string | null
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           artist_handle?: string | null
           artist_name: string
           bio?: string | null
           created_at?: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           profile_image_url?: string | null
           updated_at?: string
           user_id: string
@@ -43,7 +44,7 @@ export type Database = {
           bio?: string | null
           created_at?: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           profile_image_url?: string | null
           updated_at?: string
           user_id?: string
@@ -74,6 +75,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           aura_id: string
           author_id: string
@@ -123,6 +125,7 @@ export type Database = {
           profile_id: string | null
           reaction: string
         }
+        ComputedFields: never
         Insert: {
           anon_key?: string | null
           aura_id: string
@@ -166,7 +169,7 @@ export type Database = {
       auracles: {
         Row: {
           artist_profile_id: string | null
-          aura_ids: Json
+          aura_ids: NonNullable<Json>
           created_at: string
           description: string | null
           id: string
@@ -178,9 +181,10 @@ export type Database = {
           user_id: string
           visibility_mode: string
         }
+        ComputedFields: never
         Insert: {
           artist_profile_id?: string | null
-          aura_ids?: Json
+          aura_ids?: NonNullable<Json>
           created_at?: string
           description?: string | null
           id?: string
@@ -194,7 +198,7 @@ export type Database = {
         }
         Update: {
           artist_profile_id?: string | null
-          aura_ids?: Json
+          aura_ids?: NonNullable<Json>
           created_at?: string
           description?: string | null
           id?: string
@@ -235,43 +239,44 @@ export type Database = {
           artist_name: string
           artist_profile_id: string | null
           created_at: string
-          custom_links: Json
+          custom_links: NonNullable<Json>
           description: string | null
           featured_aura_id: string | null
           id: string
           mode: string
           profile_image_url: string | null
-          selected_aura_ids: Json
+          selected_aura_ids: NonNullable<Json>
           seo_description: string | null
           seo_title: string | null
           slug: string
-          social_links: Json
+          social_links: NonNullable<Json>
           social_preview_image: string | null
-          streaming_links: Json
-          theme: Json
+          streaming_links: NonNullable<Json>
+          theme: NonNullable<Json>
           title: string
           updated_at: string
           user_id: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           artist_name?: string
           artist_profile_id?: string | null
           created_at?: string
-          custom_links?: Json
+          custom_links?: NonNullable<Json>
           description?: string | null
           featured_aura_id?: string | null
           id?: string
           mode?: string
           profile_image_url?: string | null
-          selected_aura_ids?: Json
+          selected_aura_ids?: NonNullable<Json>
           seo_description?: string | null
           seo_title?: string | null
           slug: string
-          social_links?: Json
+          social_links?: NonNullable<Json>
           social_preview_image?: string | null
-          streaming_links?: Json
-          theme?: Json
+          streaming_links?: NonNullable<Json>
+          theme?: NonNullable<Json>
           title: string
           updated_at?: string
           user_id: string
@@ -281,20 +286,20 @@ export type Database = {
           artist_name?: string
           artist_profile_id?: string | null
           created_at?: string
-          custom_links?: Json
+          custom_links?: NonNullable<Json>
           description?: string | null
           featured_aura_id?: string | null
           id?: string
           mode?: string
           profile_image_url?: string | null
-          selected_aura_ids?: Json
+          selected_aura_ids?: NonNullable<Json>
           seo_description?: string | null
           seo_title?: string | null
           slug?: string
-          social_links?: Json
+          social_links?: NonNullable<Json>
           social_preview_image?: string | null
-          streaming_links?: Json
-          theme?: Json
+          streaming_links?: NonNullable<Json>
+          theme?: NonNullable<Json>
           title?: string
           updated_at?: string
           user_id?: string
@@ -318,11 +323,11 @@ export type Database = {
           detected_key: string | null
           embed_url: string | null
           energy_level: number | null
-          extra: Json
+          extra: NonNullable<Json>
           id: string
           insight: Json | null
           is_anonymous: boolean | null
-          mood_tags: Json
+          mood_tags: NonNullable<Json>
           palette_name: string | null
           pitch_center: string | null
           platform_name: string | null
@@ -338,6 +343,7 @@ export type Database = {
           visibility_mode: string
           visual_style: Json | null
         }
+        ComputedFields: never
         Insert: {
           artist_profile_id?: string | null
           audio_duration_seconds?: number | null
@@ -353,11 +359,11 @@ export type Database = {
           detected_key?: string | null
           embed_url?: string | null
           energy_level?: number | null
-          extra?: Json
+          extra?: NonNullable<Json>
           id?: string
           insight?: Json | null
-          is_anonymous?: boolean | null
-          mood_tags?: Json
+          is_anonymous?: never
+          mood_tags?: NonNullable<Json>
           palette_name?: string | null
           pitch_center?: string | null
           platform_name?: string | null
@@ -388,11 +394,11 @@ export type Database = {
           detected_key?: string | null
           embed_url?: string | null
           energy_level?: number | null
-          extra?: Json
+          extra?: NonNullable<Json>
           id?: string
           insight?: Json | null
-          is_anonymous?: boolean | null
-          mood_tags?: Json
+          is_anonymous?: never
+          mood_tags?: NonNullable<Json>
           palette_name?: string | null
           pitch_center?: string | null
           platform_name?: string | null
@@ -439,6 +445,7 @@ export type Database = {
           following_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           follower_id: string
@@ -489,6 +496,7 @@ export type Database = {
           id: string
           page_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type: string
@@ -524,6 +532,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           allow_anonymous?: boolean
           auth_user_id: string
@@ -560,6 +569,7 @@ export type Database = {
           id: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string | null
@@ -578,7 +588,7 @@ export type Database = {
       }
     }
     Functions: {
-      current_profile_id: { Args: never; Returns: string }
+      current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_shareable_auras: { Args: { _ids: string[] }; Returns: Json }
       is_username_available: { Args: { _username: string }; Returns: boolean }
     }
