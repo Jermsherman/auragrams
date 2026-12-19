@@ -10,7 +10,7 @@ export const Route = createFileRoute("/for-artists")({
       {
         name: "description",
         content:
-          "Every track gets a canonical, playable Aura. Build a music-first AuraLink for your drops — no designer, no rerolls, no paid rarity.",
+          "Auragram handles the parts of music you don't want to do. Every track gets a playable Aura, a music-first AuraLink, and an assistant for the busywork.",
       },
       { property: "og:title", content: "Auragram for Artists" },
       {
@@ -74,9 +74,10 @@ function ForArtistsPage() {
             <span className="text-aura-gradient">its own living identity.</span>
           </h1>
           <p className="mt-5 text-muted-foreground text-base sm:text-lg max-w-xl mx-auto">
-            Auragram turns your tracks into playable Auras — a music-first
-            visual identity built from the audio itself. No designer. No packs.
-            No rerolls. One song, one Aura, forever.
+            Auragram handles the parts of music you don&apos;t want to do, so
+            you can keep making music. Start with a playable Aura for every
+            track — a visual identity built from the audio itself — then share
+            it, plan around it, and let the assistant help with the rest.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
             <Link

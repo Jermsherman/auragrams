@@ -1,0 +1,3 @@
+
+- AI features call the Lovable AI Gateway through `@lovable.dev/ai-gateway` inside server functions (types in `src/generated/ai-gateway`); why: typed model contracts and no keys in the browser.
+- Server functions that need the signed-in user use `requireSupabaseAuth` and the caller passes the session token in the `Authorization` header; why: no global auth attacher is registered.

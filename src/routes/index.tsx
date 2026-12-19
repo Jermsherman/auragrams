@@ -6,6 +6,7 @@ import { OrbVisual } from "@/components/OrbVisual";
 import { Aurascope } from "@/components/Aurascope";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { RecentAurasShelf } from "@/components/RecentAurasShelf";
+import { CommandHome } from "@/components/CommandHome";
 import { Progress } from "@/components/ui/progress";
 import { ArrowRight, Sparkles, Share2, Wand2, Link2, UploadCloud } from "lucide-react";
 
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Turn any song into a living, playable Aura. Share your sound with an AuraLink — a music-first link page with playable Auras.",
+          "Auragram handles the parts of music you don't want to do. Turn any song into a living Aura, share it on a music-first AuraLink, and keep creating.",
       },
       { property: "og:title", content: "Auragram — Give your music a living identity" },
       {
@@ -34,6 +35,8 @@ export const Route = createFileRoute("/")({
           "Turn songs into living Auras and share them with an AuraLink — a music-first link page with playable Auras.",
       },
       { property: "og:url", content: "https://auragrams.lovable.app/" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [{ rel: "canonical", href: "https://auragrams.lovable.app/" }],
   }),
@@ -41,7 +44,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const hydrated = useHydrated();
   const signedIn = hydrated && !!user;
 
@@ -69,8 +72,15 @@ function Index() {
     <div className="min-h-screen flex flex-col">
       <Nav />
       <main className="relative z-10 flex-1">
+        {signedIn && (
+          <section className="relative overflow-hidden">
+            <AuraAtmosphere personality={showcase.palette} />
+            <CommandHome name={profile?.display_name ?? profile?.username ?? null} />
+          </section>
+        )}
+
         {/* HERO */}
-        <section className="relative overflow-hidden">
+        <section className={signedIn ? "hidden" : "relative overflow-hidden"}>
           <AuraAtmosphere personality={showcase.palette} />
           <div className="mx-auto max-w-2xl px-5 sm:px-8 pt-3 pb-10 sm:pt-10 sm:pb-18 flex flex-col items-center text-center animate-fade-up">
             <div className="relative grid max-w-[340px] place-items-center sm:max-w-none before:absolute before:inset-[12%] before:-z-10 before:rounded-full before:bg-[var(--surface-light)] before:opacity-70 before:blur-3xl">
@@ -98,7 +108,7 @@ function Index() {
               className="mt-4 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-md reveal-up"
               style={{ animationDelay: "220ms" }}
             >
-              Every song has an aura. Upload one and claim yours.
+              Every song has an aura. Upload one and claim yours — Auragram handles the parts of music you don't want to do, so you can keep making music.
             </p>
 
             {/* Inline drop zone — the hero action */}

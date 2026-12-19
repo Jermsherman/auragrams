@@ -18,6 +18,14 @@ export const FAQ: FaqSection[] = [
         a: MISSION,
       },
       {
+        q: "Where is Auragram headed?",
+        a: "Auragram is growing into a full suite for independent artists: it handles the parts of music you don't want to do, so you can keep making music. Today that means Auras, AuraLinks, discovery, and a signed-in assistant on the home screen that helps you plan releases, write captions, and decide what to do next. Fan capture, release tools, and back-office help are planned and will be clearly marked when they arrive.",
+      },
+      {
+        q: "What can the Auragram assistant do?",
+        a: "When you're signed in, the home screen opens with one prompt: drop a song or tell Auragram what you need. The assistant knows your saved Auras and your AuraLink's last 7 days, can write and plan with you, and points you to the right tool. It never sends, posts, or publishes anything for you, and it says plainly when something isn't available yet.",
+      },
+      {
         q: "Who is Auragram for?",
         a: "Independent artists, producers, beatmakers, and labels who release music and share links constantly — in bios, DMs, stories, and rollout posts. If you have a song and a link to share, Auragram is built for you.",
       },

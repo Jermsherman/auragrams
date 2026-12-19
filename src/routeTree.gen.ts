@@ -9,69 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
-import { Route as GeneratingRouteImport } from './routes/generating'
-import { Route as ForArtistsRouteImport } from './routes/for-artists'
-import { Route as FarmRouteImport } from './routes/farm'
-import { Route as FaqRouteImport } from './routes/faq'
-import { Route as DiscoverRouteImport } from './routes/discover'
-import { Route as CreateRouteImport } from './routes/create'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuralinkRouteImport } from './routes/auralink'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as UUsernameRouteImport } from './routes/u.$username'
-import { Route as SettingsArtistsRouteImport } from './routes/settings.artists'
-import { Route as LSlugRouteImport } from './routes/l.$slug'
-import { Route as AuralinkCreateRouteImport } from './routes/auralink.create'
-import { Route as AuracleCreateRouteImport } from './routes/auracle.create'
-import { Route as AuracleIdRouteImport } from './routes/auracle.$id'
+import { Route as AuralinkRouteImport } from './routes/auralink'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CreateRouteImport } from './routes/create'
+import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as FarmRouteImport } from './routes/farm'
+import { Route as ForArtistsRouteImport } from './routes/for-artists'
+import { Route as GeneratingRouteImport } from './routes/generating'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuraIdRouteImport } from './routes/aura.$id'
+import { Route as AuracleIdRouteImport } from './routes/auracle.$id'
+import { Route as AuracleCreateRouteImport } from './routes/auracle.create'
+import { Route as AuralinkCreateRouteImport } from './routes/auralink.create'
+import { Route as LSlugRouteImport } from './routes/l.$slug'
+import { Route as SettingsArtistsRouteImport } from './routes/settings.artists'
+import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as ApiPublicCronCleanupGuestAurasRouteImport } from './routes/api/public/cron/cleanup-guest-auras'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GeneratingRoute = GeneratingRouteImport.update({
-  id: '/generating',
-  path: '/generating',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForArtistsRoute = ForArtistsRouteImport.update({
-  id: '/for-artists',
-  path: '/for-artists',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FarmRoute = FarmRouteImport.update({
-  id: '/farm',
-  path: '/farm',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiscoverRoute = DiscoverRouteImport.update({
-  id: '/discover',
-  path: '/discover',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CreateRoute = CreateRouteImport.update({
-  id: '/create',
-  path: '/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuralinkRoute = AuralinkRouteImport.update({
@@ -79,34 +39,54 @@ const AuralinkRoute = AuralinkRouteImport.update({
   path: '/auralink',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UUsernameRoute = UUsernameRouteImport.update({
-  id: '/u/$username',
-  path: '/u/$username',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsArtistsRoute = SettingsArtistsRouteImport.update({
-  id: '/settings/artists',
-  path: '/settings/artists',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LSlugRoute = LSlugRouteImport.update({
-  id: '/l/$slug',
-  path: '/l/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuralinkCreateRoute = AuralinkCreateRouteImport.update({
+const CreateRoute = CreateRouteImport.update({
   id: '/create',
   path: '/create',
-  getParentRoute: () => AuralinkRoute,
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuracleCreateRoute = AuracleCreateRouteImport.update({
-  id: '/auracle/create',
-  path: '/auracle/create',
+const DiscoverRoute = DiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FarmRoute = FarmRouteImport.update({
+  id: '/farm',
+  path: '/farm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForArtistsRoute = ForArtistsRouteImport.update({
+  id: '/for-artists',
+  path: '/for-artists',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GeneratingRoute = GeneratingRouteImport.update({
+  id: '/generating',
+  path: '/generating',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuraIdRoute = AuraIdRouteImport.update({
+  id: '/aura/$id',
+  path: '/aura/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuracleIdRoute = AuracleIdRouteImport.update({
@@ -114,9 +94,29 @@ const AuracleIdRoute = AuracleIdRouteImport.update({
   path: '/auracle/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuraIdRoute = AuraIdRouteImport.update({
-  id: '/aura/$id',
-  path: '/aura/$id',
+const AuracleCreateRoute = AuracleCreateRouteImport.update({
+  id: '/auracle/create',
+  path: '/auracle/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuralinkCreateRoute = AuralinkCreateRouteImport.update({
+  id: '/create',
+  path: '/create',
+  getParentRoute: () => AuralinkRoute,
+} as any)
+const LSlugRoute = LSlugRouteImport.update({
+  id: '/l/$slug',
+  path: '/l/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsArtistsRoute = SettingsArtistsRouteImport.update({
+  id: '/settings/artists',
+  path: '/settings/artists',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUsernameRoute = UUsernameRouteImport.update({
+  id: '/u/$username',
+  path: '/u/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicCronCleanupGuestAurasRoute =
@@ -279,67 +279,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/generating': {
-      id: '/generating'
-      path: '/generating'
-      fullPath: '/generating'
-      preLoaderRoute: typeof GeneratingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/for-artists': {
-      id: '/for-artists'
-      path: '/for-artists'
-      fullPath: '/for-artists'
-      preLoaderRoute: typeof ForArtistsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/farm': {
-      id: '/farm'
-      path: '/farm'
-      fullPath: '/farm'
-      preLoaderRoute: typeof FarmRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/discover': {
-      id: '/discover'
-      path: '/discover'
-      fullPath: '/discover'
-      preLoaderRoute: typeof DiscoverRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/create': {
-      id: '/create'
-      path: '/create'
-      fullPath: '/create'
-      preLoaderRoute: typeof CreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auralink': {
@@ -349,46 +293,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuralinkRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/u/$username': {
-      id: '/u/$username'
-      path: '/u/$username'
-      fullPath: '/u/$username'
-      preLoaderRoute: typeof UUsernameRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/artists': {
-      id: '/settings/artists'
-      path: '/settings/artists'
-      fullPath: '/settings/artists'
-      preLoaderRoute: typeof SettingsArtistsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/l/$slug': {
-      id: '/l/$slug'
-      path: '/l/$slug'
-      fullPath: '/l/$slug'
-      preLoaderRoute: typeof LSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auralink/create': {
-      id: '/auralink/create'
+    '/create': {
+      id: '/create'
       path: '/create'
-      fullPath: '/auralink/create'
-      preLoaderRoute: typeof AuralinkCreateRouteImport
-      parentRoute: typeof AuralinkRoute
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/auracle/create': {
-      id: '/auracle/create'
-      path: '/auracle/create'
-      fullPath: '/auracle/create'
-      preLoaderRoute: typeof AuracleCreateRouteImport
+    '/discover': {
+      id: '/discover'
+      path: '/discover'
+      fullPath: '/discover'
+      preLoaderRoute: typeof DiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/farm': {
+      id: '/farm'
+      path: '/farm'
+      fullPath: '/farm'
+      preLoaderRoute: typeof FarmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/for-artists': {
+      id: '/for-artists'
+      path: '/for-artists'
+      fullPath: '/for-artists'
+      preLoaderRoute: typeof ForArtistsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/generating': {
+      id: '/generating'
+      path: '/generating'
+      fullPath: '/generating'
+      preLoaderRoute: typeof GeneratingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aura/$id': {
+      id: '/aura/$id'
+      path: '/aura/$id'
+      fullPath: '/aura/$id'
+      preLoaderRoute: typeof AuraIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auracle/$id': {
@@ -398,11 +370,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuracleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/aura/$id': {
-      id: '/aura/$id'
-      path: '/aura/$id'
-      fullPath: '/aura/$id'
-      preLoaderRoute: typeof AuraIdRouteImport
+    '/auracle/create': {
+      id: '/auracle/create'
+      path: '/auracle/create'
+      fullPath: '/auracle/create'
+      preLoaderRoute: typeof AuracleCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auralink/create': {
+      id: '/auralink/create'
+      path: '/create'
+      fullPath: '/auralink/create'
+      preLoaderRoute: typeof AuralinkCreateRouteImport
+      parentRoute: typeof AuralinkRoute
+    }
+    '/l/$slug': {
+      id: '/l/$slug'
+      path: '/l/$slug'
+      fullPath: '/l/$slug'
+      preLoaderRoute: typeof LSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/artists': {
+      id: '/settings/artists'
+      path: '/settings/artists'
+      fullPath: '/settings/artists'
+      preLoaderRoute: typeof SettingsArtistsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$username': {
+      id: '/u/$username'
+      path: '/u/$username'
+      fullPath: '/u/$username'
+      preLoaderRoute: typeof UUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/cron/cleanup-guest-auras': {
