@@ -1,0 +1,84 @@
+{
+  "manifestVersion": 1,
+  "sdkVersion": "1.1.0",
+  "workflowId": "payment-notification",
+  "description": "Notifies the project owner when a paid plan starts or is cancelled. Artist emails await a verified sender domain.",
+  "workflowVersion": "v1",
+  "triggers": [],
+  "graph": {
+    "source": "inferred",
+    "scope": "handler",
+    "complete": false,
+    "nodes": [
+      {
+        "id": "node-0",
+        "label": "Read payment notice",
+        "step": {
+          "stepId": "load-notification",
+          "description": "Reads one saved purchase or cancellation notice. Keeps test notices clearly marked and does not send artist emails without a verified sender domain.",
+          "executionPolicy": {
+            "maxAttempts": 5,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 2000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-1",
+        "label": "Notify project owner",
+        "step": {
+          "stepId": "notify-owner",
+          "description": "Emails the project owner's Lovable sign-in inbox about this purchase or cancellation. Marks preview purchases as TEST, sends each notice once, and respects Lovable's hourly email limits.",
+          "executionPolicy": {
+            "maxAttempts": 8,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 30000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-2",
+        "label": "Record email outcome",
+        "step": {
+          "stepId": "record-delivery",
+          "description": "Records whether the owner's notice was sent or failed, without changing the artist's paid access. Artist notices remain waiting for sender-domain setup.",
+          "executionPolicy": {
+            "maxAttempts": 5,
+            "retryBackoffStrategy": "WORKFLOW_MANIFEST_RETRY_BACKOFF_STRATEGY_V1_EXPONENTIAL",
+            "retryBaseMs": 2000,
+            "hasCustomShouldRetry": false
+          }
+        }
+      },
+      {
+        "id": "node-3",
+        "label": "Helper calls and dynamic expressions are not followed",
+        "unknown": {}
+      }
+    ],
+    "edges": [
+      {
+        "source": "node-0",
+        "target": "node-1",
+        "order": {}
+      },
+      {
+        "source": "node-1",
+        "target": "node-2",
+        "order": {}
+      },
+      {
+        "source": "node-2",
+        "target": "node-3",
+        "order": {}
+      }
+    ],
+    "diagnostics": [
+      "Helper calls and dynamic expressions are not followed"
+    ]
+  },
+  "current": true,
+  "routePath": "/api/workflows"
+}
