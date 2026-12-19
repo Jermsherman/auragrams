@@ -1,4 +1,5 @@
 // Lightweight audio feature extraction (Web Audio only, no deps).
+import { estimateTempo, type TempoEstimate } from "./audioSignature";
 // Single-pass FFT over a few mid-track windows, plus envelope/transient stats.
 
 export type AudioBands = { bass: number; mid: number; treble: number };
@@ -24,6 +25,7 @@ export type AudioFeatures = {
   transientIntensity: number;  // 0..1 attack/onset density
   rhythmIntensity: number;     // 0..1 envelope autocorr peak
   zeroCrossingRate: number;    // 0..1
+  /** BPM from rhythmic onsets; null unless the reading is reliable. */
   estimatedTempo: number | null;
 
   // composite scores --------------------------------------------------
@@ -61,7 +63,7 @@ function toMono(audio: AudioBuffer): Float32Array {
 }
 
 // In-place radix-2 FFT (Cooley–Tukey).
-function fft(re: Float32Array, im: Float32Array) {
+export function fft(re: Float32Array, im: Float32Array) {
   const N = re.length;
   for (let i = 1, j = 0; i < N; i++) {
     let bit = N >> 1;
@@ -95,7 +97,10 @@ export async function analyzeFile(file: File, preDecoded?: AudioBuffer | null): 
   return analyzeBuffer(audio);
 }
 
-export function analyzeBuffer(audio: AudioBuffer): AudioFeatures {
+export function analyzeBuffer(
+  audio: AudioBuffer,
+  opts: { tempo?: TempoEstimate | null } = {},
+): AudioFeatures {
   const sr = audio.sampleRate;
   const mono = toMono(audio);
   const len = mono.length;
@@ -166,10 +171,11 @@ export function analyzeBuffer(audio: AudioBuffer): AudioFeatures {
       if (r > bestR) { bestR = r; bestLag = lag; }
     }
     rhythmIntensity = clamp01(bestR);
-    if (bestLag > 0 && rhythmIntensity > 0.2) {
-      estimatedTempo = Math.round(60 / (bestLag * 0.05));
-    }
+    void bestLag;
   }
+  // Tempo comes from onset timing across the track, never from loudness.
+  const tempo = "tempo" in opts ? opts.tempo : estimateTempo(mono, sr);
+  if (tempo?.reliable) estimatedTempo = Math.round(tempo.bpm);
 
   // ---- Frequency-domain ----
   const N = 4096;

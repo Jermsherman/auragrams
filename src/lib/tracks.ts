@@ -91,6 +91,12 @@ export type Track = {
   audioSizeBytes?: number;
   audioDurationSeconds?: number;
   uploadStatus?: "pending" | "uploading" | "complete" | "failed";
+
+  // Phase 8 — audio-derived identity and the creator's own note
+  /** Derived from the sound at upload. Never changed by edits, moods or AI. */
+  audioIdentity?: import("./audioSignature").AudioIdentity;
+  /** A short note written by the creator. */
+  songNote?: string;
 };
 
 export type ArtistProfile = {
@@ -145,9 +151,14 @@ function readAll(): Record<string, Track> {
 function hydrate(t: Partial<Track> & { id: string; title: string; artist: string }): Track {
   const moods = t.moods ?? [];
   // Always run the engine so v3 fields (colors, vibe, etc) are present.
+  const identity = t.audioIdentity;
   const gen = generateAura({
     id: t.id, title: t.title, artist: t.artist, moods,
     detectedKey: t.detectedKey ?? null,
+    // Audio-identified tracks are never backfilled with invented readings.
+    ...(identity
+      ? { signature: identity.signature, bpm: identity.bpm, keyConfidence: t.keyConfidence ?? null }
+      : {}),
   });
   return {
     id: t.id,
@@ -171,7 +182,7 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     description: t.description ?? gen.description,
     streaming: t.streaming,
     musicalKey: t.musicalKey ?? gen.musicalKey,
-    tempoBand: t.tempoBand ?? gen.tempoBand,
+    tempoBand: identity ? t.tempoBand : (t.tempoBand ?? gen.tempoBand),
     density: t.density ?? gen.density,
     paletteName: t.paletteName ?? gen.paletteName,
     vibeDescription: t.vibeDescription ?? gen.vibeDescription,
@@ -196,6 +207,8 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     audioSizeBytes: t.audioSizeBytes,
     audioDurationSeconds: t.audioDurationSeconds,
     uploadStatus: t.uploadStatus,
+    audioIdentity: identity,
+    songNote: t.songNote,
   };
 }
 

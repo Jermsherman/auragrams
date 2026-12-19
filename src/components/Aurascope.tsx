@@ -2,7 +2,8 @@ import { useMemo, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { OrbVisual } from "./OrbVisual";
 import { getPersonality, type AuraProfile, type AuraPalette } from "@/lib/aura";
-import type { AudioMetrics } from "@/hooks/useAudioAnalyser";
+import type { AudioMetrics } from "@/lib/audioBands";
+import { useOrbSpin } from "@/hooks/useOrbSpin";
 import type { Track } from "@/lib/tracks";
 import type { BandsConfig } from "@/lib/auraBands";
 import { pickAuraEffect, type AuraEffect } from "@/lib/auraEffects";
@@ -43,6 +44,10 @@ type Props = {
   hero?: boolean;
   /** When false, the orb renders a static frame instead of idle micro-motion. */
   animate?: boolean;
+  /** Let people spin the orb by dragging sideways (with inertia) or with arrow keys. */
+  spinnable?: boolean;
+  /** CSS length overriding the preset size, e.g. "var(--scope)". */
+  dimension?: string;
   className?: string;
   style?: CSSProperties;
 };
@@ -109,6 +114,8 @@ export function Aurascope({
   hero = false,
   interactive = false,
   animate = true,
+  spinnable = false,
+  dimension,
   className,
   style,
 }: Props) {
@@ -151,7 +158,7 @@ export function Aurascope({
   }, [aura.profile, aura.colors, aura.palette]);
 
   const dim = SIZE_PX[size];
-  const dimCss = typeof dim === "number" ? `${dim}px` : dim;
+  const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
   const isCompact = size === "small" || size === "mini";
   const showGrid = mode !== "minimal" && size !== "mini";
   const showLabelResolved =
@@ -230,6 +237,8 @@ export function Aurascope({
         colors={colors}
         effect={effect}
         animate={animate}
+        spinnable={spinnable}
+        dimension={dimension}
       />
       {showLabelResolved && <Label aura={aura} mode={mode} />}
     </div>
@@ -249,6 +258,8 @@ function AurascopeLens({
   colors,
   effect,
   animate,
+  spinnable = false,
+  dimension,
 }: {
   size: AurascopeSize;
   mode: AurascopeMode;
@@ -262,9 +273,12 @@ function AurascopeLens({
   colors: AuraPalette;
   effect?: AuraEffect | null;
   animate: boolean;
+  spinnable?: boolean;
+  dimension?: string;
 }) {
   const dim = SIZE_PX[size];
-  const dimCss = typeof dim === "number" ? `${dim}px` : dim;
+  const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
+  const spin = useOrbSpin<HTMLDivElement>(spinnable);
   const radius = size === "mini" ? "rounded-[22%]" : size === "small" ? "rounded-[26%]" : "rounded-[28%]";
 
   return (
@@ -326,11 +340,26 @@ function AurascopeLens({
 
       {/* Inner orb — uses existing OrbVisual */}
       <div
-        className="absolute"
+        ref={spin.targetRef}
+        className={cn(
+          "absolute rounded-full",
+          spinnable &&
+            "cursor-grab touch-pan-y select-none outline-hidden active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
+        )}
         style={{
           inset: ORB_INSET[size],
         }}
+        {...(spinnable
+          ? {
+              tabIndex: 0,
+              role: "img",
+              "aria-label": "Aura orb. Drag sideways or use the left and right arrow keys to spin it.",
+              "data-testid": "aura-orb-spin",
+            }
+          : {})}
+        {...spin.handlers}
       >
+        <div className="h-full w-full" style={{ transform: "rotate(var(--spin, 0deg))" }}>
         <OrbVisual
           size="100%"
           hueShift={aura.seed ?? 0}
@@ -348,6 +377,7 @@ function AurascopeLens({
           animate={animate}
           className={!animate ? "orb-static" : ""}
         />
+        </div>
       </div>
 
       {/* Subtle equator line in compact mode (suggests the oscilloscope) */}

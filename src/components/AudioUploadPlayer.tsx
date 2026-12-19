@@ -1,22 +1,31 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { Play, Pause, AlertCircle } from "lucide-react";
-import type { AudioMetrics } from "@/hooks/useAudioAnalyser";
-import { getPersonality } from "@/lib/aura";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { AlertCircle, Pause, Pin, Play, Repeat, X } from "lucide-react";
+import { createAudioMetrics, startMetricsLoop, type AudioMetrics } from "@/lib/audioBands";
+import { subscribeFrame } from "@/lib/rafTicker";
+import {
+  PASSAGE_SECONDS,
+  clearPassage,
+  loadPassage,
+  loopJump,
+  passageAt,
+  savePassage,
+  type Passage,
+} from "@/lib/favoritePassage";
+import { cn } from "@/lib/utils";
 
 /**
  * AudioUploadPlayer
  * -----------------
- * A clean, single-responsibility audio player built from the ground up to:
- *  1. Reliably play uploaded audio (local File or remote URL).
- *  2. Drive a Web Audio AnalyserNode for the Aura visualizer — without
- *     the "MediaElementSourceNode already connected" error.
+ * The transport for an uploaded track: play/pause, a seekable waveform of the
+ * whole song, and a favourite passage the listener can pin and loop on this
+ * device.
  *
- * Native playback comes first. The Web Audio graph is only created AFTER
- * the user clicks Play (so AudioContext.resume() satisfies autoplay policies).
+ * Native playback comes first. The Web Audio graph is only created AFTER the
+ * user presses Play (so AudioContext.resume() satisfies autoplay policies),
+ * and its band levels come from the shared Hz-based analysis in
+ * lib/audioBands.
  *
- * The audio <element> is keyed by `src`, so changing the source remounts it.
- * The MediaElementSourceNode is stored in a ref and reset whenever `src`
- * changes — this is the only safe way to reuse a source node, since
+ * The <audio> element is keyed by `src`, so changing the source remounts it;
  * createMediaElementSource() can only be called once per element.
  */
 
@@ -26,182 +35,160 @@ export type AudioUploadFileMeta = {
   size: number;
 };
 
+export type AudioDeckHandle = {
+  /** Jump to a time in seconds; optionally start playing. */
+  seekTo: (seconds: number, play?: boolean) => void;
+};
+
 type Props = {
   /** Resolved audio source. Either a remote URL or a blob: URL. */
   src: string;
-  /** Optional metadata for the debug panel (file uploads only). */
   fileMeta?: AudioUploadFileMeta | null;
   palette?: string;
-  /** Show the dev/debug panel. Off by default. */
-  debug?: boolean;
+  /** Enables the pinned passage, stored on this device under this id. */
+  auraId?: string;
+  /** Real loudness contour of the whole song (0..255). Omit to show a plain bar. */
+  levels?: number[] | null;
+  /** Colours for the played part of the waveform. */
+  accent?: string;
+  glow?: string;
+  ref?: React.Ref<AudioDeckHandle>;
   onAnalyserReady?: (analyser: AnalyserNode | null) => void;
   onMetricsReady?: (metrics: React.MutableRefObject<AudioMetrics>) => void;
   onPlayingChange?: (playing: boolean) => void;
+  onDuration?: (seconds: number) => void;
 };
 
 const SUPPORTED_MIME_PREFIX = "audio/";
 
 function fmt(t: number) {
-  if (!isFinite(t)) return "0:00";
+  if (!isFinite(t) || t < 0) return "0:00";
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function fmtBytes(n: number | undefined) {
-  if (!n) return "—";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 export function AudioUploadPlayer({
   src,
-  fileMeta,
-  palette,
-  debug = false,
+  auraId,
+  levels,
+  accent,
+  glow,
+  ref,
   onAnalyserReady,
   onMetricsReady,
   onPlayingChange,
+  onDuration,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  // --- Playback state ---
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [audioReady, setAudioReady] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [passage, setPassage] = useState<Passage | null>(null);
+  const [looping, setLooping] = useState(false);
+  const passageRef = useRef<Passage | null>(null);
+  const loopingRef = useRef(false);
+  passageRef.current = passage;
+  loopingRef.current = looping;
 
   // --- Web Audio graph (built lazily on first Play) ---
   const ctxRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const rafRef = useRef(0);
+  const stopMetricsRef = useRef<(() => void) | null>(null);
+  const metricsRef = useRef<AudioMetrics>(createAudioMetrics());
 
-  // The metrics object the visualizer reads each frame.
-  const metricsRef = useRef<AudioMetrics>({
-    waveform: new Uint8Array(0),
-    frequency: new Uint8Array(0),
-    volume: 0,
-    bass: 0,
-    mid: 0,
-    treble: 0,
-    transient: 0,
-    peak: 0,
-    ready: false,
-  });
-
-  // Reset Web Audio graph if `src` changes — the audio element below remounts
-  // (key={src}), so any previous MediaElementSourceNode is now orphaned.
-  useEffect(() => {
+  const teardownGraph = useCallback(() => {
+    stopMetricsRef.current?.();
+    stopMetricsRef.current = null;
+    ctxRef.current?.close().catch(() => {});
+    ctxRef.current = null;
     sourceRef.current = null;
     analyserRef.current = null;
     metricsRef.current.ready = false;
-    setAudioReady(false);
+  }, []);
+
+  // The audio element remounts with `src`, so the old graph is orphaned.
+  useEffect(() => {
     setLastError(null);
     setTime(0);
     setDuration(0);
     setPlaying(false);
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
-    if (ctxRef.current) {
-      // Tear down old context so the next play() rebuilds a clean graph.
-      ctxRef.current.close().catch(() => {});
-      ctxRef.current = null;
-    }
-  }, [src]);
+    return teardownGraph;
+  }, [src, teardownGraph]);
 
-  // Final cleanup on unmount.
+  // The pinned passage belongs to this Aura on this device.
   useEffect(() => {
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      ctxRef.current?.close().catch(() => {});
-      ctxRef.current = null;
-      sourceRef.current = null;
-      analyserRef.current = null;
-    };
-  }, []);
+    setPassage(auraId ? loadPassage(auraId) : null);
+    setLooping(false);
+  }, [auraId]);
 
-  // --- Audio element event listeners (logging + state) ---
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
-
-    const onLoadStart = () => console.log("[AudioUploadPlayer] Audio load started", src);
     const onLoadedMetadata = () => {
-      const d = a.duration;
-      setDuration(isFinite(d) ? d : 0);
-      setAudioReady(true);
-      console.log("[AudioUploadPlayer] Audio metadata loaded — duration:", d);
+      const d = isFinite(a.duration) ? a.duration : 0;
+      setDuration(d);
+      if (d) onDuration?.(d);
     };
-    const onCanPlay = () => console.log("[AudioUploadPlayer] Audio can play");
     const onTimeUpdate = () => setTime(a.currentTime);
     const onPlay = () => {
       setPlaying(true);
       onPlayingChange?.(true);
-      console.log("[AudioUploadPlayer] Audio playing");
     };
-    const onPause = () => {
+    const onStop = () => {
       setPlaying(false);
       onPlayingChange?.(false);
-      console.log("[AudioUploadPlayer] Audio paused");
-    };
-    const onEnded = () => {
-      setPlaying(false);
-      onPlayingChange?.(false);
-      console.log("[AudioUploadPlayer] Audio ended");
     };
     const onErr = () => {
       const err = a.error;
-      const msg = err ? `Error ${err.code}: ${err.message || "unknown"}` : "Unknown audio error";
-      setLastError(msg);
-      setAudioReady(false);
+      setLastError("This track could not be played. Try again in a moment.");
       console.error("[AudioUploadPlayer] Audio error:", err?.code, err?.message);
     };
-
-    a.addEventListener("loadstart", onLoadStart);
     a.addEventListener("loadedmetadata", onLoadedMetadata);
-    a.addEventListener("canplay", onCanPlay);
+    a.addEventListener("durationchange", onLoadedMetadata);
     a.addEventListener("timeupdate", onTimeUpdate);
     a.addEventListener("play", onPlay);
-    a.addEventListener("pause", onPause);
-    a.addEventListener("ended", onEnded);
+    a.addEventListener("pause", onStop);
+    a.addEventListener("ended", onStop);
     a.addEventListener("error", onErr);
-
-    // Force the element to re-evaluate its source whenever it (re)mounts
-    // with a new URL.
     try {
       a.load();
     } catch {
       /* ignore */
     }
-
     return () => {
-      a.removeEventListener("loadstart", onLoadStart);
       a.removeEventListener("loadedmetadata", onLoadedMetadata);
-      a.removeEventListener("canplay", onCanPlay);
+      a.removeEventListener("durationchange", onLoadedMetadata);
       a.removeEventListener("timeupdate", onTimeUpdate);
       a.removeEventListener("play", onPlay);
-      a.removeEventListener("pause", onPause);
-      a.removeEventListener("ended", onEnded);
+      a.removeEventListener("pause", onStop);
+      a.removeEventListener("ended", onStop);
       a.removeEventListener("error", onErr);
     };
-  }, [src, onPlayingChange]);
+  }, [src, onPlayingChange, onDuration]);
 
-  /**
-   * Build the Web Audio graph the FIRST time the user clicks Play.
-   * createMediaElementSource() can only be called once per HTMLAudioElement,
-   * so we gate it behind sourceRef and rebuild only when src changes (which
-   * remounts the <audio> element via key={src}).
-   */
+  // While playing: a smooth playhead, and the loop of the pinned passage.
+  useEffect(() => {
+    if (!playing) return;
+    return subscribeFrame(() => {
+      const a = audioRef.current;
+      if (!a) return;
+      const p = passageRef.current;
+      if (p && loopingRef.current) {
+        const to = loopJump(a.currentTime, p);
+        if (to !== null) a.currentTime = to;
+      }
+      setTime(a.currentTime);
+    }, 20);
+  }, [playing]);
+
   const ensureGraph = useCallback(() => {
     const a = audioRef.current;
     if (!a) return;
     if (ctxRef.current && sourceRef.current && analyserRef.current) return;
-
     try {
       const Ctx =
         window.AudioContext ||
@@ -210,219 +197,355 @@ export function AudioUploadPlayer({
       const source = ctx.createMediaElementSource(a);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.82;
+      analyser.smoothingTimeConstant = 0.7;
       source.connect(analyser);
       analyser.connect(ctx.destination);
 
       ctxRef.current = ctx;
       sourceRef.current = source;
       analyserRef.current = analyser;
-
-      const wave = new Uint8Array(analyser.fftSize);
-      const freq = new Uint8Array(analyser.frequencyBinCount);
-      metricsRef.current.waveform = wave;
-      metricsRef.current.frequency = freq;
-      metricsRef.current.ready = true;
+      // Paused audio reads as silence, so the orb settles back to neutral.
+      stopMetricsRef.current = startMetricsLoop(analyser, metricsRef.current, () => !a.paused);
 
       onAnalyserReady?.(analyser);
       onMetricsReady?.(metricsRef);
-
-      // Drive the metrics tick loop.
-      let prevBass = 0;
-      const lerp = (a0: number, b0: number, t: number) => a0 + (b0 - a0) * t;
-      const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-
-      const tick = () => {
-        analyser.getByteTimeDomainData(wave);
-        analyser.getByteFrequencyData(freq);
-
-        // peak-to-peak + RMS
-        let min = 255;
-        let max = 0;
-        let sumSq = 0;
-        let count = 0;
-        for (let i = 0; i < wave.length; i += 4) {
-          const v = wave[i];
-          if (v < min) min = v;
-          if (v > max) max = v;
-          const c = (v - 128) / 128;
-          sumSq += c * c;
-          count++;
-        }
-        const peak = (max - min) / 255;
-        const rms = Math.sqrt(sumSq / Math.max(1, count));
-
-        // bands
-        const n = freq.length;
-        const bassEnd = Math.floor(n * 0.08);
-        const midEnd = Math.floor(n * 0.35);
-        let bSum = 0;
-        let mSum = 0;
-        let tSum = 0;
-        for (let i = 0; i < bassEnd; i++) bSum += freq[i];
-        for (let i = bassEnd; i < midEnd; i++) mSum += freq[i];
-        for (let i = midEnd; i < n; i++) tSum += freq[i];
-        const bass = bSum / Math.max(1, bassEnd) / 255;
-        const mid = mSum / Math.max(1, midEnd - bassEnd) / 255;
-        const treble = tSum / Math.max(1, n - midEnd) / 255;
-
-        const m = metricsRef.current;
-        const aFast = 0.35;
-        const aSlow = 0.16;
-        m.peak = lerp(m.peak, peak, peak > m.peak ? aFast : aSlow);
-        m.volume = lerp(m.volume, rms, rms > m.volume ? aFast : aSlow);
-        m.bass = lerp(m.bass, bass, bass > m.bass ? aFast : aSlow);
-        m.mid = lerp(m.mid, mid, mid > m.mid ? 0.28 : aSlow);
-        m.treble = lerp(m.treble, treble, treble > m.treble ? 0.4 : 0.22);
-
-        const delta = Math.max(0, bass - prevBass);
-        const burst = clamp01(delta * 6);
-        m.transient = Math.max(m.transient * 0.86, burst);
-        prevBass = bass;
-
-        rafRef.current = requestAnimationFrame(tick);
-      };
-      rafRef.current = requestAnimationFrame(tick);
     } catch (e) {
       console.warn("[AudioUploadPlayer] Web Audio analyser unavailable", e);
     }
   }, [onAnalyserReady, onMetricsReady]);
 
-  const handlePlayClick = useCallback(async () => {
+  const play = useCallback(async () => {
     const a = audioRef.current;
     if (!a) return;
-
     setLastError(null);
-    if (a.paused) {
-      // Build the analyser graph inside the user-gesture so the AudioContext
-      // is allowed to start unsuspended on iOS / Safari.
-      ensureGraph();
-      const ctx = ctxRef.current;
-      if (ctx && ctx.state === "suspended") {
-        try {
-          await ctx.resume();
-        } catch (e) {
-          console.warn("[AudioUploadPlayer] AudioContext resume failed", e);
-        }
-      }
+    // Build the analyser graph inside the user gesture so the AudioContext
+    // is allowed to start on iOS / Safari.
+    ensureGraph();
+    const ctx = ctxRef.current;
+    if (ctx && ctx.state === "suspended") {
       try {
-        await a.play();
+        await ctx.resume();
       } catch (e) {
-        const msg = e instanceof Error ? e.message : "Playback failed";
-        setLastError(msg);
-        console.error("[AudioUploadPlayer] play() rejected:", e);
+        console.warn("[AudioUploadPlayer] AudioContext resume failed", e);
       }
-    } else {
-      a.pause();
+    }
+    try {
+      await a.play();
+    } catch (e) {
+      setLastError("Playback could not start. Tap play to try again.");
+      console.error("[AudioUploadPlayer] play() rejected:", e);
     }
   }, [ensureGraph]);
 
-  const seek = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const toggle = useCallback(() => {
     const a = audioRef.current;
-    if (!a || !duration) return;
-    a.currentTime = Number(e.target.value);
+    if (!a) return;
+    if (a.paused) void play();
+    else a.pause();
+  }, [play]);
+
+  const seekTo = useCallback(
+    (seconds: number, andPlay = false) => {
+      const a = audioRef.current;
+      if (!a) return;
+      const max = isFinite(a.duration) ? a.duration : duration;
+      const t = Math.max(0, Math.min(max || 0, seconds));
+      a.currentTime = t;
+      setTime(t);
+      if (andPlay && a.paused) void play();
+    },
+    [duration, play],
+  );
+
+  useImperativeHandle(ref, () => ({ seekTo }), [seekTo]);
+
+  const pinHere = () => {
+    const a = audioRef.current;
+    const next = passageAt(a?.currentTime ?? time, duration);
+    if (!next) return;
+    setPassage(next);
+    if (auraId) savePassage(auraId, next);
+  };
+  const unpin = () => {
+    setPassage(null);
+    setLooping(false);
+    if (auraId) clearPassage(auraId);
+  };
+  const replay = () => {
+    if (!passage) return;
+    setLooping(true);
+    seekTo(passage.start, true);
   };
 
-  const stops = getPersonality(palette).stops;
-  const pct = duration ? (time / duration) * 100 : 0;
+  const canPin = duration > 0;
+  const passageLabel = passage ? `${fmt(passage.start)} – ${fmt(passage.end)}` : "";
 
   return (
-    <div className="w-full max-w-md mx-auto select-none">
-      {/*
-        IMPORTANT: key={src} forces React to unmount/remount the <audio>
-        whenever the source URL changes. This guarantees we never call
-        createMediaElementSource() twice on the same element.
-      */}
-      <audio
-        ref={audioRef}
-        key={src}
-        src={src}
-        preload="metadata"
-        crossOrigin="anonymous"
-      />
+    <div className="w-full select-none">
+      {/* key={src} guarantees createMediaElementSource() is never called twice on one element. */}
+      <audio ref={audioRef} key={src} src={src} preload="metadata" crossOrigin="anonymous" />
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 sm:gap-5">
         <button
-          onClick={handlePlayClick}
+          type="button"
+          onClick={toggle}
           aria-label={playing ? "Pause" : "Play"}
-          className="grid place-items-center h-14 w-14 rounded-full bg-aura-gradient text-primary-foreground shadow-[0_0_40px_-6px_oklch(0.7_0.2_310/0.8)] hover:scale-[1.04] active:scale-[0.98] transition-transform"
+          className="deck-play grid h-16 w-16 shrink-0 place-items-center rounded-full bg-aura-gradient text-primary-foreground press-depth"
         >
-          {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 translate-x-[1px]" />}
+          {playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 translate-x-[2px]" />}
         </button>
-        <div className="flex-1 flex flex-col gap-1.5">
-          <div className="relative h-1.5 rounded-full bg-foreground/10 overflow-hidden">
-            <div
-              className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-100"
-              style={{
-                width: `${pct}%`,
-                background: `linear-gradient(90deg, ${stops[0]}, ${stops[2]}, ${stops[4]})`,
-              }}
-            />
-            <input
-              type="range"
-              min={0}
-              max={duration || 0}
-              step={0.01}
-              value={time}
-              onChange={seek}
-              aria-label="Seek"
-              className="absolute inset-0 w-full opacity-0 cursor-pointer"
-            />
-          </div>
-          <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <Waveform
+            levels={levels ?? null}
+            time={time}
+            duration={duration}
+            passage={passage}
+            accent={accent}
+            glow={glow}
+            onSeek={(t) => seekTo(t)}
+          />
+          <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted-foreground">
             <span>{fmt(time)}</span>
             <span>{fmt(duration)}</span>
           </div>
         </div>
       </div>
 
-
-
+      {auraId && (
+        <div className="mt-4 flex min-h-9 flex-wrap items-center gap-2">
+          {passage ? (
+            <>
+              <button
+                type="button"
+                onClick={replay}
+                aria-label={`Replay your pinned passage, ${passageLabel}`}
+                className="inline-flex h-9 items-center gap-2 rounded-full glass px-3.5 text-xs font-medium tabular-nums text-foreground transition-colors hover:bg-foreground/10"
+              >
+                <Pin className="h-3.5 w-3.5" aria-hidden />
+                {passageLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLooping((v) => !v)}
+                aria-pressed={looping}
+                aria-label="Loop pinned passage"
+                title="Loop pinned passage"
+                className={cn(
+                  "grid h-9 w-9 place-items-center rounded-full glass transition-colors hover:bg-foreground/10",
+                  looping ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <Repeat className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={pinHere}
+                className="inline-flex h-9 items-center rounded-full px-3 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Move here
+              </button>
+              <button
+                type="button"
+                onClick={unpin}
+                aria-label="Clear pinned passage"
+                title="Clear pinned passage"
+                className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={pinHere}
+              disabled={!canPin}
+              title="Kept on this device"
+              className="inline-flex h-9 items-center gap-2 rounded-full glass px-3.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50"
+            >
+              <Pin className="h-3.5 w-3.5" aria-hidden />
+              {duration > 0 && duration < PASSAGE_SECONDS ? "Pin this track" : "Pin this moment"}
+            </button>
+          )}
+        </div>
+      )}
 
       {lastError && (
         <div
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-xl glass px-3 py-2 text-[11px] text-foreground/90"
+          className="mt-3 flex items-start gap-2 rounded-xl glass px-3 py-2 text-xs text-foreground/90"
         >
-          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-destructive" />
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
           <span className="leading-snug">{lastError}</span>
         </div>
       )}
+    </div>
+  );
+}
 
-      {debug && (
-        <div className="mt-4 rounded-xl glass p-3 text-[10px] uppercase tracking-[0.18em] text-muted-foreground space-y-1">
-          <div className="flex justify-between gap-3">
-            <span>file</span>
-            <span className="text-foreground/80 normal-case tracking-normal truncate max-w-[60%]">
-              {fileMeta?.name ?? "—"}
-            </span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>type</span>
-            <span className="text-foreground/80 normal-case tracking-normal">{fileMeta?.type ?? "—"}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>size</span>
-            <span className="text-foreground/80 normal-case tracking-normal">{fmtBytes(fileMeta?.size)}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>src</span>
-            <span className="text-foreground/80 normal-case tracking-normal truncate max-w-[60%]">{src.slice(0, 40)}…</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>ready</span>
-            <span className="text-foreground/80 normal-case tracking-normal">{audioReady ? "true" : "false"}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>duration</span>
-            <span className="text-foreground/80 normal-case tracking-normal">{duration.toFixed(2)}s</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span>last error</span>
-            <span className="text-foreground/80 normal-case tracking-normal">{lastError ?? "—"}</span>
-          </div>
-        </div>
-      )}
+/**
+ * Seekable picture of the whole song. With `levels` it draws the song's real
+ * loudness contour; without them it is a plain progress bar — never a
+ * made-up shape.
+ */
+function Waveform({
+  levels,
+  time,
+  duration,
+  passage,
+  accent,
+  glow,
+  onSeek,
+}: {
+  levels: number[] | null;
+  time: number;
+  duration: number;
+  passage: Passage | null;
+  accent?: string;
+  glow?: string;
+  onSeek: (seconds: number) => void;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(0);
+  const dragging = useRef(false);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const box = boxRef.current;
+    if (!canvas || !box || width <= 0) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const height = box.clientHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const base = getComputedStyle(box).color;
+    const played = duration > 0 ? Math.min(1, time / duration) : 0;
+    const lit = ctx.createLinearGradient(0, 0, width, 0);
+    lit.addColorStop(0, glow || base);
+    lit.addColorStop(1, accent || glow || base);
+
+    const from = passage && duration > 0 ? (passage.start / duration) * width : -1;
+    const to = passage && duration > 0 ? (passage.end / duration) * width : -1;
+    if (passage && to > from) {
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = glow || base;
+      ctx.beginPath();
+      ctx.roundRect(from, 0, Math.max(2, to - from), height, 6);
+      ctx.fill();
+    }
+
+    if (levels && levels.length > 0) {
+      const step = 4;
+      const bars = Math.max(1, Math.floor(width / step));
+      const mid = height / 2;
+      for (let i = 0; i < bars; i++) {
+        const a = Math.floor((i / bars) * levels.length);
+        const b = Math.max(a + 1, Math.floor(((i + 1) / bars) * levels.length));
+        let v = 0;
+        for (let k = a; k < b; k++) v = Math.max(v, levels[k] ?? 0);
+        const h = Math.max(2, (v / 255) * (height - 4));
+        const x = i * step;
+        const isPlayed = (x + 1) / width <= played;
+        const inPassage = x >= from && x <= to;
+        ctx.globalAlpha = isPlayed ? 1 : inPassage ? 0.55 : 0.28;
+        ctx.fillStyle = isPlayed ? lit : base;
+        ctx.beginPath();
+        ctx.roundRect(x, mid - h / 2, 2, h, 1);
+        ctx.fill();
+      }
+    } else {
+      const y = height / 2 - 1.5;
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.roundRect(0, y, width, 3, 1.5);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = lit;
+      ctx.beginPath();
+      ctx.roundRect(0, y, Math.max(0, played * width), 3, 1.5);
+      ctx.fill();
+    }
+
+    // Playhead
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    ctx.roundRect(Math.max(0, Math.min(width - 2, played * width - 1)), 0, 2, height, 1);
+    ctx.fill();
+  }, [levels, time, duration, passage, accent, glow, width]);
+
+  const seekFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = boxRef.current;
+    if (!el || !duration) return;
+    const rect = el.getBoundingClientRect();
+    onSeek(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration);
+  };
+
+  return (
+    <div
+      ref={boxRef}
+      role="slider"
+      tabIndex={0}
+      aria-label="Seek"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(duration)}
+      aria-valuenow={Math.round(time)}
+      aria-valuetext={`${fmt(time)} of ${fmt(duration)}`}
+      data-waveform={levels && levels.length > 0 ? "song" : "plain"}
+      className="relative h-14 w-full cursor-pointer touch-pan-y rounded-lg text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      onPointerDown={(e) => {
+        dragging.current = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* capture unavailable */
+        }
+        seekFromPointer(e);
+      }}
+      onPointerMove={(e) => {
+        if (dragging.current) seekFromPointer(e);
+      }}
+      onPointerUp={() => {
+        dragging.current = false;
+      }}
+      onPointerCancel={() => {
+        dragging.current = false;
+      }}
+      onKeyDown={(e) => {
+        if (!duration) return;
+        const next =
+          e.key === "ArrowRight"
+            ? time + 5
+            : e.key === "ArrowLeft"
+              ? time - 5
+              : e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? duration
+                  : null;
+        if (next === null) return;
+        e.preventDefault();
+        onSeek(next);
+      }}
+    >
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
     </div>
   );
 }
@@ -435,6 +558,5 @@ export function validateUploadAudioFile(file: File): string | null {
   if (!okType && !okExt) {
     return "Please upload an audio file (.mp3, .wav, .m4a, .aac, .ogg).";
   }
-  console.log("[AudioUploadPlayer] file selected:", file.name, file.type, file.size);
   return null;
 }

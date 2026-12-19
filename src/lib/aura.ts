@@ -1,4 +1,5 @@
 // Aura Engine v3 — mood + music-theory + RGB palette + poetic descriptions.
+import { KEY_MIN_CONFIDENCE, tempoBandFromBpm } from "./audioSignature";
 // Pure functions, no side effects. Backward compatible with v2 imports.
 
 // ----------------- base personality (12 mood archetypes) -----------------
@@ -1004,27 +1005,39 @@ export function generateAura(input: {
   userColorInfluence?: UserColorInfluence | null;
   /** Optional user-written seed for the vibe description — fine-tunes rather than replaces. */
   vibeSeed?: string | null;
+  /**
+   * Audio-derived signature. When present the Aura is seeded from the sound
+   * itself — never from the id, title or artist — and nothing is invented:
+   * an uncertain key stays "Unknown".
+   */
+  signature?: string | null;
+  /** Reliable tempo from onsets, when there is one. */
+  bpm?: number | null;
+  /** Measured spectral fullness 0..1. */
+  densityScore?: number | null;
 }): AuraProfile {
   const baseKey = personalityFromMoods(input.moods);
-  const seedKey = input.id || `${input.artist}-${input.title}`;
+  const measured = !!input.signature;
+  const seedKey = measured ? `sig:${input.signature}` : input.id || `${input.artist}-${input.title}`;
   const seed = hash(seedKey);
   const energy = input.energyOverride != null
     ? Math.max(15, Math.min(99, Math.round(input.energyOverride)))
     : energyFor(seedKey, input.moods);
 
   const conf = input.keyConfidence ?? null;
-  const keyUncertain = conf != null && conf < 0.15;
+  const keyUncertain = measured
+    ? conf == null || conf < KEY_MIN_CONFIDENCE
+    : conf != null && conf < KEY_MIN_CONFIDENCE;
   const detected = !keyUncertain ? resolveKeyProfile(input.detectedKey) : null;
-  const fallbackKey = keyFor(seedKey, baseKey);
   const musicalKey = detected
     ? `${detected.tonic} ${detected.mode}`
-    : keyUncertain
+    : keyUncertain || measured
       ? "Unknown"
-      : fallbackKey;
+      : keyFor(seedKey, baseKey);
   const kp = detected ?? (keyUncertain ? null : resolveKeyProfile(musicalKey));
 
   const colors = buildPalette(input.moods, kp, seed, input.userColorInfluence ?? null);
-  const tempoBand = tempoBandFor(energy);
+  const tempoBand = input.bpm != null ? tempoBandFromBpm(input.bpm) : tempoBandFor(energy);
   const influence = input.userColorInfluence ?? null;
   const colorGuided = !!(influence && influence.mode !== "surprise" && (
     (influence.mode === "single" && influence.colors.length > 0) ||
@@ -1068,7 +1081,10 @@ export function generateAura(input: {
     pitchCenter: input.pitchCenter ?? undefined,
     sourceType: input.sourceType,
     tempoBand,
-    density: densityFor(seedKey, baseKey),
+    density:
+      input.densityScore != null
+        ? densityLabelFromScore(input.densityScore)
+        : densityFor(seedKey, baseKey),
     colors,
     userColorInfluence: influence ?? undefined,
     colorGuided,

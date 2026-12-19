@@ -33,6 +33,7 @@ export type TraitInput = {
   detectedKey?: string;
   paletteName?: string;
   auraName?: string;
+  audioIdentity?: { serial: string };
 };
 
 export type TraitTier = "Common" | "Uncommon" | "Rare" | "Radiant" | "Mythic";
@@ -92,6 +93,8 @@ function hash32(s: string): number {
 /** Serial is derived from measurable properties of the *music*, so the same
  *  song always yields the same serial regardless of who uploaded it. */
 function toSerial(t: TraitInput): string {
+  // New uploads carry a serial fingerprinted from the audio itself.
+  if (t.audioIdentity?.serial) return t.audioIdentity.serial;
   const energy = Math.round((t.energy ?? t.energyLevel ?? 50) / 10);
   const tonic = t.tonic ?? t.detectedKey ?? t.musicalKey ?? "";
   const mode = t.mode ?? "";

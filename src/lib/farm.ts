@@ -56,6 +56,8 @@ export type SavedAura = {
   audioMimeType?: string;
   audioSizeBytes?: number;
   audioDurationSeconds?: number;
+  audioIdentity?: import("./audioSignature").AudioIdentity;
+  songNote?: string;
 };
 
 const KEY = "auragram_farm_auras";
@@ -139,6 +141,8 @@ export function saveAuraFromTrack(t: Track): SavedAura {
     audioMimeType: t.audioMimeType,
     audioSizeBytes: t.audioSizeBytes,
     audioDurationSeconds: t.audioDurationSeconds,
+    audioIdentity: t.audioIdentity,
+    songNote: t.songNote,
   };
 
   const all = read();

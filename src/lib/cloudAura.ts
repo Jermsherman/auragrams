@@ -7,6 +7,7 @@ import type { ArtistProfile, VisibilityMode } from "./identity";
 import type { SavedAura } from "./farm";
 import { resolveBands } from "./auraBands";
 import type { Auracle } from "./auracle";
+import { isAudioIdentity } from "./audioSignature";
 
 export type CloudAuraRow = {
   id: string;
@@ -149,14 +150,17 @@ export async function saveAuraToCloud(opts: {
       userColorInfluence: saved.userColorInfluence ?? null,
       colorGuided: saved.colorGuided ?? false,
       influenceSettings: saved.influenceSettings ?? null,
+      keyDetected: saved.keyDetected ?? null,
+      audioIdentity: saved.audioIdentity ?? null,
+      songNote: saved.songNote ?? null,
     },
   };
   const { error } = await supabase.from("auras").upsert(row);
   if (error) throw error;
 
-  // Fire-and-forget: kick off the Song Personality Profile generation.
-  // Idempotent server-side, so a duplicate call is a no-op.
-  void triggerInsightGeneration(saved.id);
+  // Auras identified from their own audio never ask a model to describe them.
+  // Older Auras keep the idempotent Song Personality Profile generation.
+  if (!saved.audioIdentity) void triggerInsightGeneration(saved.id);
 }
 
 async function triggerInsightGeneration(auraId: string) {
@@ -297,6 +301,10 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     userColorInfluence?: import("./aura").UserColorInfluence;
     colorGuided?: boolean;
     influenceSettings?: import("./farm").SavedAura["influenceSettings"];
+    keyConfidence?: number;
+    keyDetected?: boolean | null;
+    audioIdentity?: unknown;
+    songNote?: string | null;
   };
   const anon = row.visibility_mode === "anonymous";
   return {
@@ -338,7 +346,28 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     audioMimeType: row.audio_mime_type ?? undefined,
     audioSizeBytes: row.audio_size_bytes ?? undefined,
     audioDurationSeconds: row.audio_duration_seconds ?? undefined,
+    keyConfidence: typeof extra.keyConfidence === "number" ? extra.keyConfidence : undefined,
+    keyDetected: extra.keyDetected ?? undefined,
+    audioIdentity: isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined,
+    songNote: extra.songNote || undefined,
   };
+}
+
+/** Merge keys into an Aura's extra JSON without dropping the rest. */
+export async function updateAuraExtra(id: string, patch: Record<string, unknown>) {
+  const { data, error: readError } = await supabase
+    .from("auras")
+    .select("extra")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!data) throw new Error("Aura not found");
+  const current = (data.extra ?? {}) as Record<string, unknown>;
+  const { error } = await supabase
+    .from("auras")
+    .update({ extra: { ...current, ...patch } as never })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function updateAuraVisibility(

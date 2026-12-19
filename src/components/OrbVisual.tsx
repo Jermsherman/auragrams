@@ -4,7 +4,7 @@ import { getPersonality, type AuraPersonality, type MoodKey, type AuraProfile } 
 import { bandGain, resolveBands, type BandKey, type BandsConfig } from "@/lib/auraBands";
 import type { AuraEffect } from "@/lib/auraEffects";
 import { subscribeFrame } from "@/lib/rafTicker";
-import type { AudioMetrics } from "@/hooks/useAudioAnalyser";
+import { bandBinRanges, bandLevels, type AudioMetrics, type BandRanges } from "@/lib/audioBands";
 
 
 type Props = {
@@ -103,6 +103,8 @@ export function OrbVisual({
   const ringCanvasRef = useRef<HTMLCanvasElement>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement>(null);
   const visibleRef = useRef(true);
+  // True while live audio owns the orb's motion; idle breathing waits for it.
+  const audioLiveRef = useRef(false);
   const filterId = useId().replace(/:/g, "");
 
   // Small orbs (cards, minis) don't need retina decorative layers.
@@ -197,8 +199,24 @@ export function OrbVisual({
     const a = analyser?.current ?? null;
     const freq = a ? new Uint8Array(a.frequencyBinCount) : null;
     const wave = a ? new Uint8Array(a.fftSize) : null;
-    // Real nyquist — bin→Hz mapping must never assume 44.1kHz.
-    const nyquist = (a?.context?.sampleRate ?? 44100) / 2;
+    // Bin→Hz mapping always uses the real sample rate of whatever is playing.
+    let ranges: BandRanges | null = null;
+    let rangesKey = "";
+    const rangesFor = (binCount: number): BandRanges | null => {
+      const sr = metricsRef?.current?.sampleRate || a?.context?.sampleRate || 0;
+      if (!sr || !binCount) return null;
+      const key = `${sr}:${binCount}`;
+      if (key !== rangesKey) {
+        ranges = bandBinRanges(sr, binCount);
+        rangesKey = key;
+      }
+      return ranges;
+    };
+    const reduced = prefersReducedMotion();
+    const motionK = reduced ? 0.3 : 1;
+    let quietFrames = 0;
+    let sparklePhase = 0;
+    const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
     const tick = () => {
       if (!visibleRef.current) return;
@@ -232,26 +250,50 @@ export function OrbVisual({
         }
         peak = (max - min) / 255;
         vol = Math.sqrt(sumSq / (wave.length / 4));
-        const n = freq.length;
-        const bEnd = Math.floor(n * 0.08);
-        const mEnd = Math.floor(n * 0.35);
-        let bs = 0;
-        let ms = 0;
-        let ts = 0;
-        for (let i = 0; i < bEnd; i++) bs += freq[i];
-        for (let i = bEnd; i < mEnd; i++) ms += freq[i];
-        for (let i = mEnd; i < n; i++) ts += freq[i];
-        bass = bs / Math.max(1, bEnd) / 255;
-        mid = ms / Math.max(1, mEnd - bEnd) / 255;
-        treble = ts / Math.max(1, n - mEnd) / 255;
+        const r = rangesFor(freq.length);
+        if (r) {
+          const lv = bandLevels(freq, r);
+          bass = lv.bass;
+          mid = lv.mid;
+          treble = lv.high;
+        }
       }
 
-      // Targets
-      const tScale = 1 + Math.min(0.22, vol * 0.55 + peak * 0.1);
-      const tGlow = 0.55 + (vol * 0.8 + mid * 0.6);
-      const tBass = 1 + Math.min(0.36, bass * 0.55);
-      const tShim = 0.4 + treble * 1.8;
-      const tDeform = Math.min(22, peak * 22);
+      // Each band drives its own part of the orb:
+      //   bass (20–200 Hz) → the body swells, the halo widens
+      //   mids (200 Hz–4 kHz) → the glow brightens
+      //   highs (4 kHz+) → sparkle
+      //   bright attacks → a quick flash
+      const bassN = clamp01((bass - 0.3) / 0.55);
+      const midN = clamp01((mid - 0.18) / 0.5);
+      const highN = clamp01((treble - 0.04) / 0.35);
+      const tScale = 1 + bassN * 0.14 * motionK;
+      const tGlow = 0.5 + midN * 1.05;
+      const tBass = 1 + bassN * 0.34 * motionK;
+      const tShim = 0.45 + highN * 1.5;
+      const tDeform = Math.min(22, peak * 22) * motionK;
+
+      // Silence or pause: let everything fall back to neutral, then hand the
+      // orb to its idle breathing instead of holding a frozen reading.
+      const sounding = vol > 0.004 || peak > 0.012 || trans > 0.02;
+      quietFrames = sounding ? 0 : quietFrames + 1;
+      const settled =
+        quietFrames > 24 &&
+        Math.abs(scale - 1) < 0.003 &&
+        Math.abs(bassHalo - 1) < 0.004 &&
+        burst < 0.01;
+      if (settled) {
+        if (audioLiveRef.current) {
+          audioLiveRef.current = false;
+          if (shellRef.current) shellRef.current.style.clipPath = "";
+          if (textureRef.current) textureRef.current.style.clipPath = "";
+          const c = ringCanvasRef.current;
+          c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
+          radarRings.length = 0;
+        }
+        return;
+      }
+      audioLiveRef.current = true;
 
       // Lerp envelopes
       scale += (tScale - scale) * 0.18;
@@ -259,7 +301,7 @@ export function OrbVisual({
       bassHalo += (tBass - bassHalo) * 0.22;
       shimmer += (tShim - shimmer) * 0.2;
       deform += (tDeform - deform) * 0.28;
-      burst = Math.max(burst * 0.86, trans);
+      burst = Math.max(burst * 0.86, trans * (reduced ? 0.4 : 1));
 
       el.style.setProperty("--orb-scale", scale.toFixed(3));
       el.style.setProperty("--orb-glow", glow.toFixed(3));
@@ -351,9 +393,9 @@ export function OrbVisual({
             ctx.lineWidth = 1.2 * dpr * g.width;
             ctx.strokeStyle = bandColor("bass");
             ctx.shadowBlur = 0;
-            const bn = freqData ? freqData.length : 0;
-            const bLo = bn ? Math.max(1, Math.floor((20 / nyquist) * bn)) : 0;
-            const bHi = bn ? Math.max(bLo + 1, Math.floor((200 / nyquist) * bn)) : 0;
+            const bRange = freqData ? rangesFor(freqData.length)?.bass : null;
+            const bLo = bRange ? bRange.lo : 0;
+            const bHi = bRange ? bRange.hi - 1 : 0;
             const bSpan = bHi - bLo;
             // Measure the low band directly rather than trusting a generic
             // "bass" metric that may include low mids.
@@ -445,10 +487,10 @@ export function OrbVisual({
             let vLo = 0;
             let vHi = 0;
             if (freqData && freqData.length > 0) {
-              const n = freqData.length;
-              // Nyquist ~22.05kHz for a 44.1kHz context.
-              vLo = Math.max(1, Math.floor((200 / 22050) * n));
-              vHi = Math.min(n - 1, Math.floor((4000 / 22050) * n));
+              // 200 Hz–4 kHz, mapped with the real sample rate.
+              const vRange = rangesFor(freqData.length)?.mid;
+              vLo = vRange ? vRange.lo : 1;
+              vHi = vRange ? Math.max(vLo, vRange.hi - 1) : 1;
               let sum = 0;
               for (let i = vLo; i <= vHi; i++) sum += freqData[i];
               vocal = sum / Math.max(1, vHi - vLo + 1) / 255;
@@ -533,13 +575,40 @@ export function OrbVisual({
           }
 
 
+          // High sparkle: glints around the rim, lit only by energy above 4 kHz.
+          if (highN > 0.04) {
+            sparklePhase += 0.05 + highN * 0.1;
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = p.glow;
+            const glints = 16;
+            for (let i = 0; i < glints; i++) {
+              const twinkle = 0.5 + 0.5 * Math.sin(sparklePhase * (1 + (i % 5) * 0.37) + i * 2.4);
+              const angle = i * 2.399963 + sparklePhase * 0.04;
+              const rr = baseR * (0.78 + ((i * 7) % 10) * 0.03);
+              ctx.globalAlpha = Math.min(1, highN * twinkle * 0.9);
+              ctx.beginPath();
+              ctx.arc(
+                cx + Math.cos(angle) * rr,
+                cy + Math.sin(angle) * rr,
+                (0.8 + highN * 1.6 * twinkle) * dpr,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fill();
+            }
+          }
+
           ctx.globalAlpha = 1;
           ctx.shadowBlur = 0;
         }
       }
 
     };
-    return subscribeFrame(tick);
+    const stop = subscribeFrame(tick);
+    return () => {
+      stop();
+      audioLiveRef.current = false;
+    };
   }, [analyser, metricsRef, isPlaying, p.motion, p.stops, p.glow, hasVocals, bandsCfg, bandColor]);
 
   // Hero mode: synthetic self-animation when no real audio is connected.
@@ -765,7 +834,8 @@ export function OrbVisual({
   useEffect(() => {
     if (hero) return;
     if (!animate) return;
-    if (isPlaying) return;
+    // With a live audio source the audio loop decides when idle may breathe.
+    if (isPlaying && !metricsRef && !analyser?.current) return;
     if (prefersReducedMotion()) return;
     const el = ref.current;
     if (!el) return;
@@ -773,6 +843,7 @@ export function OrbVisual({
     const phase = ((hueShift % 97) / 97) * Math.PI * 2;
     const tick = () => {
       if (!visibleRef.current) return;
+      if (audioLiveRef.current) return;
       const t = (performance.now() - start) / 1000;
       const breathe = Math.sin(t * 0.55 + phase);
       const slow = Math.sin(t * 0.23 + phase * 1.7);
@@ -783,7 +854,7 @@ export function OrbVisual({
     };
     // Idle motion is slow enough that 24fps is visually identical.
     return subscribeFrame(tick, 24);
-  }, [hero, isPlaying, hueShift, animate]);
+  }, [hero, isPlaying, hueShift, animate, metricsRef, analyser]);
 
   // Atmosphere layer — smoke / water / ember / lightning. Deterministic per
   // Aura, gently modulated by live audio when it is available.

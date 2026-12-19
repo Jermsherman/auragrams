@@ -1,6 +1,8 @@
 // Browser-only musical key detection via chroma + Krumhansl-Schmuckler profiles.
 // No external deps. Uses Web Audio API + Goertzel algorithm.
 
+import { fft } from "./audioFeatures";
+
 const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 
 // Krumhansl-Schmuckler key profiles
@@ -36,6 +38,94 @@ export type KeyDetection = {
   confidence: number;   // 0..1 (winner / runner-up margin)
 };
 
+/**
+ * Key from decoded samples. Only clear spectral peaks (actual notes) count
+ * towards the pitch profile, so drums, noise and single drones return null
+ * instead of a guessed key.
+ */
+export function detectKeyFromSamples(mono: Float32Array, sr: number): KeyDetection | null {
+  const len = mono.length;
+  // ~0.37 s windows: fine enough to separate semitones from A2 upwards.
+  const N = 2 ** Math.ceil(Math.log2(sr * 0.3));
+  if (len < N * 4) return null;
+
+  const span = Math.min(len, Math.floor(90 * sr));
+  const start = Math.floor((len - span) / 2);
+  const frames = Math.min(64, Math.floor(span / N));
+  const stride = Math.floor(span / frames);
+  const binHz = sr / N;
+  const kLo = Math.max(2, Math.ceil(100 / binHz));
+  const kHi = Math.min(N / 2 - 2, Math.floor(2000 / binHz));
+  const R = 8; // neighbourhood for the local noise floor
+
+  const hann = new Float32Array(N);
+  for (let i = 0; i < N; i++) hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+  const re = new Float32Array(N);
+  const im = new Float32Array(N);
+  const mag = new Float32Array(N / 2);
+  const chroma: number[] = new Array(12).fill(0);
+  let used = 0;
+  let peaks = 0;
+
+  for (let f = 0; f < frames; f++) {
+    const off = start + f * stride;
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const v = mono[off + i];
+      re[i] = v * hann[i];
+      im[i] = 0;
+      sum += v * v;
+    }
+    if (Math.sqrt(sum / N) < 0.005) continue;
+    fft(re, im);
+    for (let k = 0; k < N / 2; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+    used++;
+
+    let local = 0;
+    for (let k = kLo - R; k <= kLo + R; k++) local += mag[Math.max(0, k)];
+    for (let k = kLo; k <= kHi; k++) {
+      if (k > kLo) local += mag[Math.min(N / 2 - 1, k + R)] - mag[Math.max(0, k - R - 1)];
+      const m = mag[k];
+      // A note: a local maximum standing well clear of its surroundings.
+      if (m <= mag[k - 1] || m < mag[k + 1] || m < (local / (2 * R + 1)) * 3) continue;
+      const semis = 12 * Math.log2((k * binHz) / 440);
+      const nearest = Math.round(semis);
+      const cents = Math.abs(semis - nearest) * 100;
+      if (cents > 40) continue;
+      // semis is relative to A; +9 moves the origin to C.
+      chroma[(((nearest + 9) % 12) + 12) % 12] += m * m * Math.cos((cents / 40) * (Math.PI / 2));
+      peaks++;
+    }
+  }
+  if (used < 4 || peaks < used * 2) return null;
+
+  for (let i = 0; i < 12; i++) chroma[i] = Math.sqrt(chroma[i]);
+  const max = Math.max(...chroma);
+  if (max <= 0) return null;
+  for (let i = 0; i < 12; i++) chroma[i] /= max;
+  // A key needs at least three distinct notes.
+  if (chroma.filter((c) => c >= 0.2).length < 3) return null;
+
+  // Correlate with each rotation of major/minor profiles
+  let best = { score: -Infinity, tonic: 0, mode: "major" as "major" | "minor" };
+  let runnerUp = -Infinity;
+  const consider = (score: number, tonic: number, mode: "major" | "minor") => {
+    if (score > best.score) {
+      runnerUp = best.score;
+      best = { score, tonic, mode };
+    } else if (score > runnerUp) runnerUp = score;
+  };
+  for (let t = 0; t < 12; t++) {
+    consider(correlate(chroma, MAJOR.slice(-t).concat(MAJOR.slice(0, MAJOR.length - t))), t, "major");
+    consider(correlate(chroma, MINOR.slice(-t).concat(MINOR.slice(0, MINOR.length - t))), t, "minor");
+  }
+  const tonic = NOTES[best.tonic];
+  const margin = best.score - runnerUp;
+  const confidence = Math.max(0, Math.min(1, margin * 4)); // crude scaling
+  if (best.score < 0.5 || confidence < 0.05) return null;
+  return { key: `${tonic} ${best.mode}`, tonic, mode: best.mode, confidence };
+}
+
 export async function detectKey(file: File, preDecoded?: AudioBuffer | null): Promise<KeyDetection | null> {
   if (typeof window === "undefined") return null;
   try {
@@ -54,63 +144,7 @@ export async function detectKey(file: File, preDecoded?: AudioBuffer | null): Pr
       const data = audio.getChannelData(c);
       for (let i = 0; i < len; i++) mono[i] += data[i] / ch;
     }
-    const sr = audio.sampleRate;
-
-    // Take ~30s window from the middle for stability
-    const winSec = 30;
-    const winLen = Math.min(len, Math.floor(winSec * sr));
-    const start = Math.max(0, Math.floor((len - winLen) / 2));
-    const win = mono.subarray(start, start + winLen);
-
-    // Chunk into 2s segments and accumulate chroma (skip very quiet chunks)
-    const chunkLen = Math.floor(2 * sr);
-    const chroma = new Array(12).fill(0);
-    let chunks = 0;
-    for (let off = 0; off + chunkLen <= win.length; off += chunkLen) {
-      const seg = win.subarray(off, off + chunkLen);
-      // RMS gate
-      let rms = 0;
-      for (let i = 0; i < seg.length; i += 64) rms += seg[i] * seg[i];
-      if (Math.sqrt(rms / (seg.length / 64)) < 0.005) continue;
-
-      for (let p = 0; p < 12; p++) {
-        // sum power across octaves 2..6 (≈65Hz..2kHz)
-        let energy = 0;
-        for (let o = 2; o <= 6; o++) {
-          const freq = 440 * Math.pow(2, (p - 9 + 12 * (o - 4)) / 12);
-          if (freq < 40 || freq > sr / 2 - 50) continue;
-          energy += Math.max(0, goertzelPower(seg as Float32Array, sr, freq));
-        }
-        chroma[p] += energy;
-      }
-      chunks++;
-    }
-    if (chunks === 0) return null;
-    // Normalize
-    const max = Math.max(...chroma);
-    if (max <= 0) return null;
-    for (let i = 0; i < 12; i++) chroma[i] /= max;
-
-    // Correlate with each rotation of major/minor profiles
-    let best = { score: -Infinity, tonic: 0, mode: "major" as "major"|"minor" };
-    let runnerUp = -Infinity;
-    for (let t = 0; t < 12; t++) {
-      const rot = MAJOR.slice(-t).concat(MAJOR.slice(0, MAJOR.length - t));
-      const s = correlate(chroma, rot);
-      if (s > best.score) { runnerUp = best.score; best = { score: s, tonic: t, mode: "major" }; }
-      else if (s > runnerUp) runnerUp = s;
-    }
-    for (let t = 0; t < 12; t++) {
-      const rot = MINOR.slice(-t).concat(MINOR.slice(0, MINOR.length - t));
-      const s = correlate(chroma, rot);
-      if (s > best.score) { runnerUp = best.score; best = { score: s, tonic: t, mode: "minor" }; }
-      else if (s > runnerUp) runnerUp = s;
-    }
-    const tonic = NOTES[best.tonic];
-    const margin = best.score - runnerUp;
-    const confidence = Math.max(0, Math.min(1, margin * 4)); // crude scaling
-    if (best.score < 0.3 || confidence < 0.05) return null;
-    return { key: `${tonic} ${best.mode}`, tonic, mode: best.mode, confidence };
+    return detectKeyFromSamples(mono, audio.sampleRate);
   } catch (e) {
     console.warn("[keyDetect] failed", e);
     return null;
