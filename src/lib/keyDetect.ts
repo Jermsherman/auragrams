@@ -18,19 +18,6 @@ function correlate(a: number[], b: number[]): number {
   return num/Math.sqrt(da*db||1);
 }
 
-function goertzelPower(samples: Float32Array, sr: number, freq: number): number {
-  const N = samples.length;
-  const k = Math.round((N * freq) / sr);
-  const w = (2 * Math.PI * k) / N;
-  const coeff = 2 * Math.cos(w);
-  let s1 = 0, s2 = 0;
-  for (let i = 0; i < N; i++) {
-    const s0 = samples[i] + coeff * s1 - s2;
-    s2 = s1; s1 = s0;
-  }
-  return s1*s1 + s2*s2 - coeff*s1*s2;
-}
-
 export type KeyDetection = {
   key: string;          // "E minor"
   tonic: string;

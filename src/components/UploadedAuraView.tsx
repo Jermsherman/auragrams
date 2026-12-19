@@ -283,6 +283,16 @@ export function UploadedAuraView({
                   </p>
                 ) : null}
               </div>
+            ) : auraStatus && auraStatus !== "draft" ? (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={onShare}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full glass px-6 text-sm font-medium text-foreground press-depth"
+                >
+                  <Share2 className="h-4 w-4" /> Share
+                </button>
+              </div>
             ) : null}
           </div>
         </section>

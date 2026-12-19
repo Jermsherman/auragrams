@@ -549,8 +549,15 @@ function AuraPage() {
               track={track}
               insight={
                 // An uploaded track keeps its own Aura name and its creator's words.
-                insight && isUpload
-                  ? { ...insight, auraName: track.auraName, story: track.songNote ?? insight.story }
+                isUpload
+                  ? {
+                      emotionalDNA: [],
+                      personalityTraits: [],
+                      visualMeaning: "",
+                      ...insight,
+                      auraName: track.auraName,
+                      story: track.songNote ?? insight?.story,
+                    }
                   : insight
               }
               shareUrl={url}

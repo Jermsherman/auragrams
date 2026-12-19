@@ -195,7 +195,7 @@ function CreatePage() {
     await new Promise((r) => setTimeout(r, 0));
     try {
       const tempo = estimateTempo(mono, buffer.sampleRate);
-      setAudioId(buildAudioIdentity(mono, buffer.sampleRate));
+      setAudioId(buildAudioIdentity(mono, buffer.sampleRate, tempo));
       setFeatures(analyzeBuffer(buffer, { tempo }));
     } catch (e) {
       console.error("analysis", e);

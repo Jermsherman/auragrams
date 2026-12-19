@@ -326,10 +326,15 @@ export function findLift(levels: number[], durationSec: number): number | null {
   return Math.round((best / n) * durationSec * 10) / 10;
 }
 
-export function buildAudioIdentity(mono: Float32Array, sampleRate: number): AudioIdentity {
+export function buildAudioIdentity(
+  mono: Float32Array,
+  sampleRate: number,
+  /** A tempo already estimated from these samples, to avoid a second pass. */
+  knownTempo?: TempoEstimate | null,
+): AudioIdentity {
   const signature = audioSignature(mono, sampleRate);
   const durationSec = Math.round((mono.length / sampleRate) * 100) / 100;
-  const tempo = estimateTempo(mono, sampleRate);
+  const tempo = knownTempo !== undefined ? knownTempo : estimateTempo(mono, sampleRate);
   const levels = computeLevels(mono);
   return {
     v: 1,
