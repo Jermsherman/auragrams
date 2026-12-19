@@ -5,7 +5,7 @@ Plan: `.lovable/plan/auragram-from-aura-maker-to-the-artist-s-operating-suite-20
 ## Phase 0 — Decide and verify
 - [x] Payment provider check run (Paddle recommended)
 - [x] Launch prices confirmed: Free, Pro $9/mo ($79/yr), Studio $24/mo ($199/yr)
-- [ ] Confirm Paddle and turn payments on — waits on owner
+- [x] Payments turned on (test mode works in preview)
 - [ ] Verify remaining competitor tool prices (design, email, splits, mastering)
 
 ## Phase 1 — The new front door
@@ -13,8 +13,12 @@ Plan: `.lovable/plan/auragram-from-aura-maker-to-the-artist-s-operating-suite-20
 - [x] Assistant limited to what Auragram supports today
 - [x] Home, For Artists and guide copy use the new positioning line
 
-## Phase 2 — Get paid (next, after prices and provider are confirmed)
-- [ ] Plans, checkout, billing page, server-enforced limits, assistant usage limits
+## Phase 2 — Get paid
+- [x] Free, Pro and Studio plans, checkout, Pricing and Billing pages
+- [x] Limits enforced on the server (Auras, AuraLinks, identities, insights history, badge, assistant messages)
+- [ ] Full test purchase, upgrade, yearly switch and cancel with a test card — needs a person (checkout cannot be automated)
+- [ ] Terms, Refund Policy and Privacy pages — waits on owner's legal business name
+- [ ] Verify the business to take real payments — owner, in the Payments tab
 
 ## Phase 3 — Promote
 - [ ] Fan capture, release mode, video/story export, captions, calendar, press kit

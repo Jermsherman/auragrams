@@ -1,3 +1,4 @@
+import { handlePlanLimit } from "@/lib/upgradePrompt";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Check } from "lucide-react";
 import type { ArtistProfile, VisibilityMode } from "@/lib/identity";
@@ -72,7 +73,7 @@ export function IdentitySelector({ value, onChange, onResolve }: Props) {
       setCreating(false);
       setNewName(""); setNewHandle("");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not create artist profile");
+      if (!handlePlanLimit(e)) toast.error(e instanceof Error ? e.message : "Could not create artist profile");
     }
   };
 

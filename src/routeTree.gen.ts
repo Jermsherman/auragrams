@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuralinkRouteImport } from './routes/auralink'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BillingRouteImport } from './routes/billing'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as FaqRouteImport } from './routes/faq'
@@ -19,6 +20,7 @@ import { Route as FarmRouteImport } from './routes/farm'
 import { Route as ForArtistsRouteImport } from './routes/for-artists'
 import { Route as GeneratingRouteImport } from './routes/generating'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuraIdRouteImport } from './routes/aura.$id'
 import { Route as AuracleIdRouteImport } from './routes/auracle.$id'
@@ -28,6 +30,7 @@ import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as SettingsArtistsRouteImport } from './routes/settings.artists'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as ApiPublicCronCleanupGuestAurasRouteImport } from './routes/api/public/cron/cleanup-guest-auras'
+import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -42,6 +45,11 @@ const AuralinkRoute = AuralinkRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BillingRoute = BillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreateRoute = CreateRouteImport.update({
@@ -77,6 +85,11 @@ const GeneratingRoute = GeneratingRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -125,11 +138,18 @@ const ApiPublicCronCleanupGuestAurasRoute =
     path: '/api/public/cron/cleanup-guest-auras',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPaymentsWebhookRoute =
+  ApiPublicPaymentsWebhookRouteImport.update({
+    id: '/api/public/payments/webhook',
+    path: '/api/public/payments/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auralink': typeof AuralinkRouteWithChildren
   '/auth': typeof AuthRoute
+  '/billing': typeof BillingRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/faq': typeof FaqRoute
@@ -137,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/for-artists': typeof ForArtistsRoute
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
+  '/pricing': typeof PricingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -146,11 +167,13 @@ export interface FileRoutesByFullPath {
   '/settings/artists': typeof SettingsArtistsRoute
   '/u/$username': typeof UUsernameRoute
   '/api/public/cron/cleanup-guest-auras': typeof ApiPublicCronCleanupGuestAurasRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auralink': typeof AuralinkRouteWithChildren
   '/auth': typeof AuthRoute
+  '/billing': typeof BillingRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/faq': typeof FaqRoute
@@ -158,6 +181,7 @@ export interface FileRoutesByTo {
   '/for-artists': typeof ForArtistsRoute
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
+  '/pricing': typeof PricingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -167,12 +191,14 @@ export interface FileRoutesByTo {
   '/settings/artists': typeof SettingsArtistsRoute
   '/u/$username': typeof UUsernameRoute
   '/api/public/cron/cleanup-guest-auras': typeof ApiPublicCronCleanupGuestAurasRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auralink': typeof AuralinkRouteWithChildren
   '/auth': typeof AuthRoute
+  '/billing': typeof BillingRoute
   '/create': typeof CreateRoute
   '/discover': typeof DiscoverRoute
   '/faq': typeof FaqRoute
@@ -180,6 +206,7 @@ export interface FileRoutesById {
   '/for-artists': typeof ForArtistsRoute
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
+  '/pricing': typeof PricingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -189,6 +216,7 @@ export interface FileRoutesById {
   '/settings/artists': typeof SettingsArtistsRoute
   '/u/$username': typeof UUsernameRoute
   '/api/public/cron/cleanup-guest-auras': typeof ApiPublicCronCleanupGuestAurasRoute
+  '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -196,6 +224,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auralink'
     | '/auth'
+    | '/billing'
     | '/create'
     | '/discover'
     | '/faq'
@@ -203,6 +232,7 @@ export interface FileRouteTypes {
     | '/for-artists'
     | '/generating'
     | '/onboarding'
+    | '/pricing'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -212,11 +242,13 @@ export interface FileRouteTypes {
     | '/settings/artists'
     | '/u/$username'
     | '/api/public/cron/cleanup-guest-auras'
+    | '/api/public/payments/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auralink'
     | '/auth'
+    | '/billing'
     | '/create'
     | '/discover'
     | '/faq'
@@ -224,6 +256,7 @@ export interface FileRouteTypes {
     | '/for-artists'
     | '/generating'
     | '/onboarding'
+    | '/pricing'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -233,11 +266,13 @@ export interface FileRouteTypes {
     | '/settings/artists'
     | '/u/$username'
     | '/api/public/cron/cleanup-guest-auras'
+    | '/api/public/payments/webhook'
   id:
     | '__root__'
     | '/'
     | '/auralink'
     | '/auth'
+    | '/billing'
     | '/create'
     | '/discover'
     | '/faq'
@@ -245,6 +280,7 @@ export interface FileRouteTypes {
     | '/for-artists'
     | '/generating'
     | '/onboarding'
+    | '/pricing'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -254,12 +290,14 @@ export interface FileRouteTypes {
     | '/settings/artists'
     | '/u/$username'
     | '/api/public/cron/cleanup-guest-auras'
+    | '/api/public/payments/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuralinkRoute: typeof AuralinkRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BillingRoute: typeof BillingRoute
   CreateRoute: typeof CreateRoute
   DiscoverRoute: typeof DiscoverRoute
   FaqRoute: typeof FaqRoute
@@ -267,6 +305,7 @@ export interface RootRouteChildren {
   ForArtistsRoute: typeof ForArtistsRoute
   GeneratingRoute: typeof GeneratingRoute
   OnboardingRoute: typeof OnboardingRoute
+  PricingRoute: typeof PricingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuraIdRoute: typeof AuraIdRoute
   AuracleIdRoute: typeof AuracleIdRoute
@@ -275,6 +314,7 @@ export interface RootRouteChildren {
   SettingsArtistsRoute: typeof SettingsArtistsRoute
   UUsernameRoute: typeof UUsernameRoute
   ApiPublicCronCleanupGuestAurasRoute: typeof ApiPublicCronCleanupGuestAurasRoute
+  ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -298,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/billing': {
+      id: '/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof BillingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/create': {
@@ -347,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -412,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronCleanupGuestAurasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/webhook': {
+      id: '/api/public/payments/webhook'
+      path: '/api/public/payments/webhook'
+      fullPath: '/api/public/payments/webhook'
+      preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -431,6 +492,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuralinkRoute: AuralinkRouteWithChildren,
   AuthRoute: AuthRoute,
+  BillingRoute: BillingRoute,
   CreateRoute: CreateRoute,
   DiscoverRoute: DiscoverRoute,
   FaqRoute: FaqRoute,
@@ -438,6 +500,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForArtistsRoute: ForArtistsRoute,
   GeneratingRoute: GeneratingRoute,
   OnboardingRoute: OnboardingRoute,
+  PricingRoute: PricingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuraIdRoute: AuraIdRoute,
   AuracleIdRoute: AuracleIdRoute,
@@ -446,6 +509,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsArtistsRoute: SettingsArtistsRoute,
   UUsernameRoute: UUsernameRoute,
   ApiPublicCronCleanupGuestAurasRoute: ApiPublicCronCleanupGuestAurasRoute,
+  ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

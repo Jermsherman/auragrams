@@ -5,7 +5,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Sparkles, User as UserIcon, Layers, Pencil } from "lucide-react";
+import { LogOut, Sparkles, User as UserIcon, Layers, Pencil, CreditCard } from "lucide-react";
+import { usePlan } from "@/hooks/usePlan";
+import { PLANS } from "@/lib/plans";
 import { EditProfileDialog } from "./EditProfileDialog";
 
 export function UserMenu() {
@@ -13,6 +15,7 @@ export function UserMenu() {
   const hydrated = useHydrated();
   const nav = useNavigate();
   const [editOpen, setEditOpen] = useState(false);
+  const { plan, usage } = usePlan();
 
   if (!hydrated || loading) return <div className="h-9 w-9" aria-hidden />;
 
@@ -48,7 +51,14 @@ export function UserMenu() {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel className="truncate">{label}</DropdownMenuLabel>
+          <DropdownMenuLabel className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="truncate">{label}</span>
+            {usage && (
+              <span className="rounded-full border border-border/70 px-2 py-0.5 text-[10px] font-normal uppercase tracking-[0.18em] text-muted-foreground">
+                {PLANS[plan].name}
+              </span>
+            )}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil className="h-4 w-4 mr-2" /> Edit profile
@@ -70,6 +80,9 @@ export function UserMenu() {
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => nav({ to: "/settings/artists" })}>
             <UserIcon className="h-4 w-4 mr-2" /> Settings
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => nav({ to: "/billing" })}>
+            <CreditCard className="h-4 w-4 mr-2" /> Plan &amp; billing
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

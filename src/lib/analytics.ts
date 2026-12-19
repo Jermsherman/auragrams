@@ -28,13 +28,14 @@ export function trackPageEvent(pageId: string, eventType: PageEventType) {
   }
 }
 
-/** Owner-side aggregate for the last 30 days. */
-export async function getPageAnalytics(pageId: string): Promise<PageAnalytics> {
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await eventsTable()
-    .select("event_type")
-    .eq("page_id", pageId)
-    .gte("created_at", since);
+/**
+ * Owner-side aggregate for the last `days` days, or everything when null.
+ * The database only returns the history the owner's plan includes, whatever is asked for.
+ */
+export async function getPageAnalytics(pageId: string, days: number | null): Promise<PageAnalytics> {
+  let query = eventsTable().select("event_type").eq("page_id", pageId);
+  if (days !== null) query = query.gte("created_at", new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString());
+  const { data, error } = await query;
   const rows: Array<{ event_type: string }> = error ? [] : (data ?? []);
   const a: PageAnalytics = { views: 0, linkClicks: 0, auraPlays: 0, shares: 0, total: rows.length };
   for (const r of rows) {

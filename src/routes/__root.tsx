@@ -1,6 +1,8 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { UpgradeDialog } from "@/components/UpgradeDialog";
+import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 
 import appCss from "../styles.css?url";
 
@@ -110,8 +112,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   return (
     <>
+      <PaymentTestModeBanner />
       <Outlet />
       <MobileBottomNav />
+      <UpgradeDialog />
     </>
   );
 }

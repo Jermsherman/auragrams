@@ -12,6 +12,9 @@ import {
   type AssistantActionId,
   type AssistantMessage,
 } from "@/lib/assistant";
+import { usePlan } from "@/hooks/usePlan";
+import { PLANS, PLAN_LIMITS } from "@/lib/plans";
+import { promptUpgrade } from "@/lib/upgradePrompt";
 
 type Turn = AssistantMessage & { actions?: AssistantActionId[]; failed?: boolean };
 
@@ -23,6 +26,7 @@ export function CommandHome({ name }: { name?: string | null }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { usage, plan, refresh } = usePlan();
 
   const send = async (raw: string) => {
     const content = raw.trim().slice(0, MAX_ASSISTANT_MESSAGE_CHARS);
@@ -49,6 +53,8 @@ export function CommandHome({ name }: { name?: string | null }) {
           ? { role: "assistant", content: res.reply, actions: res.actions }
           : { role: "assistant", content: res.error, failed: true },
       ]);
+      if (!res.ok && res.limitReached) promptUpgrade("assistant");
+      void refresh();
     } catch {
       setTurns((cur) => [
         ...cur,
@@ -173,6 +179,16 @@ export function CommandHome({ name }: { name?: string | null }) {
           </button>
         </div>
       </form>
+
+      {usage && (
+        <p className="mt-3 text-center text-xs text-muted-foreground" data-testid="plan-usage-line">
+          <Link to="/billing" className="hover:text-foreground transition-colors">
+            {PLANS[plan].name} plan ·{" "}
+            {PLAN_LIMITS[plan].auras === null ? `${usage.auras} Auras` : `${usage.auras} of ${PLAN_LIMITS[plan].auras} Auras`} ·{" "}
+            {usage.assistantUsed} of {PLAN_LIMITS[plan].assistant_daily} messages today
+          </Link>
+        </p>
+      )}
 
       {empty && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">

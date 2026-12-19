@@ -92,6 +92,12 @@ function ForArtistsPage() {
             >
               <Link2 className="h-4 w-4" /> Build AuraLink
             </Link>
+            <Link
+              to="/pricing"
+              className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-12 text-sm font-medium glass"
+            >
+              See plans
+            </Link>
           </div>
         </section>
 

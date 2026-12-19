@@ -18,6 +18,7 @@ import { getPersonality, generateAura } from "@/lib/aura";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { ArrowLeft, Bookmark, BookmarkCheck, Trash2, Share2, Sparkles, Layers, Palette, Shuffle } from "lucide-react";
 import { isAuraSaved, saveAuraFromTrack, deleteAura as deleteAuraLocal, getSavedAuras } from "@/lib/farm";
+import { handlePlanLimit } from "@/lib/upgradePrompt";
 import { updateAuraVibe, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
 import { getPendingAura, clearPendingAura } from "@/lib/pendingAura";
@@ -390,7 +391,7 @@ function AuraPage() {
         nav({ to: "/auralink/create", replace: true });
       } catch (e) {
         console.error("claim", e);
-        toast.error("Could not save your Aura. Please try again.");
+        if (!handlePlanLimit(e)) toast.error("Could not save your Aura. Please try again.");
       } finally {
         if (!cancelled) setClaiming(false);
       }

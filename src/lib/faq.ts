@@ -312,6 +312,32 @@ export const FAQ: FaqSection[] = [
     ],
   },
   {
+    id: "plans",
+    title: "Plans & Pricing",
+    items: [
+      {
+        q: "What does Auragram cost?",
+        a: "Auragram has three plans. Free is $0. Pro is $9 a month or $79 a year. Studio is $24 a month or $199 a year. You can see them side by side on the Pricing page.",
+      },
+      {
+        q: "What do I get on each plan?",
+        a: "Free: 3 saved Auras, 1 AuraLink with the Made with Auragram badge, the last 7 days of insights, 10 assistant messages a day, and 1 artist identity. Pro: unlimited saved Auras, 3 AuraLinks, the option to hide the badge, 90 days of insights, 100 assistant messages a day, and 3 artist identities. Studio: unlimited Auras, AuraLinks and artist identities, insights for all time, and 500 assistant messages a day.",
+      },
+      {
+        q: "What stays free for everyone?",
+        a: "Trying an Aura without an account, creating and sharing Auras, every AuraLink theme, Discover, follows, reactions, and comments.",
+      },
+      {
+        q: "What happens when I reach a limit or my plan ends?",
+        a: "Nothing you have made is removed or hidden. Everything stays visible and playable; only making more is paused until you upgrade or free up space, and on Free the Auragram badge returns to your AuraLink. A cancelled plan stays active until the end of the period you already paid for.",
+      },
+      {
+        q: "How do I change or cancel my plan?",
+        a: "Open Plan & billing from the account menu. There you can upgrade, switch between monthly and yearly, cancel, update your payment method, and see invoices.",
+      },
+    ],
+  },
+  {
     id: "limitations",
     title: "Limitations",
     items: [

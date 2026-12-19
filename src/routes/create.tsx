@@ -47,6 +47,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import type { ArtistProfile, VisibilityMode } from "@/lib/identity";
 import { saveAuraToCloud, saveAuracleToCloud } from "@/lib/cloudAura";
+import { handlePlanLimit, promptUpgrade } from "@/lib/upgradePrompt";
+import { usePlan } from "@/hooks/usePlan";
+import { atLimit } from "@/lib/plans";
 import { MAX_AUDIO_BYTES, formatAudioSize, uploadAuraAudio, validateAudioFile } from "@/lib/audioStorage";
 import { setPendingAura, getPendingAura } from "@/lib/pendingAura";
 import { flags } from "@/lib/featureFlags";
@@ -81,6 +84,7 @@ type Mode = "file" | "raw" | "auracle";
 function CreatePage() {
   const nav = useNavigate();
   const { profile, user } = useAuth();
+  const { usage: planUsage, refresh: refreshPlan } = usePlan();
   const hydrated = useHydrated();
   const [mode, setMode] = useState<Mode>("file");
   const [title, setTitle] = useState("");
@@ -351,6 +355,14 @@ function CreatePage() {
 
   const submit = async () => {
     if (!ready) return;
+    // Signed-in accounts at their saved-Aura limit see the upgrade prompt before any work starts.
+    if (profile) {
+      const latest = (await refreshPlan()) ?? planUsage;
+      if (latest && atLimit(latest.plan, "auras", latest.auras + (mode === "auracle" ? auracleFiles.length - 1 : 0))) {
+        promptUpgrade("auras");
+        return;
+      }
+    }
     if (isGuest) {
       const existing = getPendingAura();
       if (existing && !window.confirm("You already have an unsaved guest Aura. Replace it?")) {
@@ -416,7 +428,7 @@ function CreatePage() {
               publicHandle: identity.mode === "anonymous" ? null : resolvedIdentity.publicHandle || null,
             }).catch((e) => {
               console.error("cloud save aura", e);
-              toast.error("We couldn't save this Aura to the cloud.");
+              if (!handlePlanLimit(e)) toast.error("We couldn't save this Aura to the cloud.");
             });
           }
           auraIds.push(id);
@@ -535,7 +547,7 @@ function CreatePage() {
           publicHandle: identity.mode === "anonymous" ? null : resolvedIdentity.publicHandle || null,
         }).catch((e) => {
           console.error("cloud save aura", e);
-          toast.error("We couldn't save your Aura to the cloud. Try again.");
+          if (!handlePlanLimit(e)) toast.error("We couldn't save your Aura to the cloud. Try again.");
         });
       } else if (isGuest) {
         // Guest path: keep local-only, mark as pending so we can claim post-signup.

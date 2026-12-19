@@ -30,6 +30,8 @@ type Props = {
   onEvent?: (type: "view" | "link_click" | "aura_play" | "share") => void;
   /** Public pages only: show the "Create your own Aura" growth footer. */
   viralFooter?: boolean;
+  /** Paid plans can remove the Auragram badge and call to action. */
+  hideBadge?: boolean;
 };
 
 // Inject Google Fonts <link>s for the chosen font pair (once per pair).
@@ -45,7 +47,7 @@ function ensureFontPair(loadParam: string, key: string) {
   document.head.appendChild(link);
 }
 
-export function AuraLinkView({ page, auras, showLogo = true, className, onEvent, viralFooter = false }: Props) {
+export function AuraLinkView({ page, auras, showLogo = true, className, onEvent, viralFooter = false, hideBadge = false }: Props) {
   const [playingId, setPlayingIdRaw] = useState<string | null>(null);
   const setPlayingId = (id: string | null) => {
     setPlayingIdRaw(id);
@@ -393,7 +395,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
           </p>
         )}
 
-        {viralFooter ? (
+        {hideBadge ? null : viralFooter ? (
           <div className="mt-12 flex flex-col items-center gap-3">
             <Link
               to="/"

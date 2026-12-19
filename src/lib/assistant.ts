@@ -8,6 +8,7 @@ export const ASSISTANT_ACTIONS = {
   build_auralink: { label: "Build my AuraLink", to: "/auralink/create" },
   discover: { label: "Explore Discover", to: "/discover" },
   guide: { label: "Read the guide", to: "/faq" },
+  plans: { label: "See plans", to: "/pricing" },
 } as const;
 
 export type AssistantActionId = keyof typeof ASSISTANT_ACTIONS;
@@ -16,7 +17,7 @@ export const ASSISTANT_ACTION_IDS = Object.keys(ASSISTANT_ACTIONS) as AssistantA
 export type AssistantMessage = { role: "user" | "assistant"; content: string };
 export type AssistantReply =
   | { ok: true; reply: string; actions: AssistantActionId[] }
-  | { ok: false; error: string };
+  | { ok: false; error: string; limitReached?: true };
 
 export const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
 export const MAX_ASSISTANT_HISTORY = 10;

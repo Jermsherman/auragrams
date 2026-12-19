@@ -16,6 +16,7 @@ import { slugify } from "./auralink";
 type Row = {
   id: string;
   user_id: string;
+  hide_badge?: boolean | null;
   artist_profile_id: string | null;
   created_at: string;
   updated_at: string;
@@ -63,6 +64,7 @@ export function rowToPage(row: Row): AuraLinkPage {
     seoTitle: row.seo_title ?? undefined,
     seoDescription: row.seo_description ?? undefined,
     socialPreviewImage: row.social_preview_image ?? undefined,
+    hideBadge: row.hide_badge === true,
   };
 }
 
@@ -86,6 +88,7 @@ function pageToRow(page: AuraLinkPage, userId: string) {
     seo_description: page.seoDescription ?? null,
     social_preview_image: page.socialPreviewImage ?? null,
     visibility: page.visibility ?? "public",
+    hide_badge: page.hideBadge === true,
   };
 }
 
@@ -178,6 +181,7 @@ export async function updateAuraLink(
   if (patch.seoDescription !== undefined) rp.seo_description = patch.seoDescription ?? null;
   if (patch.socialPreviewImage !== undefined) rp.social_preview_image = patch.socialPreviewImage ?? null;
   if (patch.visibility !== undefined) rp.visibility = patch.visibility;
+  if (patch.hideBadge !== undefined) rp.hide_badge = patch.hideBadge;
 
   const { data, error } = await supabase
     .from("auralinks")

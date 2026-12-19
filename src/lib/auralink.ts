@@ -137,6 +137,9 @@ export type AuraLinkPage = {
   seoTitle?: string;
   seoDescription?: string;
   socialPreviewImage?: string;
+
+  /** Hide the "Made with Auragram" badge. Only takes effect on Pro and Studio. */
+  hideBadge?: boolean;
 };
 
 const KEY = "auragram_auralinks";

@@ -8,6 +8,7 @@ import { getAuraLinkBySlug } from "@/lib/auralinkService";
 import { trackPageEvent } from "@/lib/analytics";
 import { mapAuraRowToSaved, getShareableAuras, hydratePublicAuraAudioUrls } from "@/lib/cloudAura";
 import type { SavedAura } from "@/lib/farm";
+import { supabase } from "@/integrations/supabase/client";
 
 type LoaderData = {
   page: AuraLinkPage | null;
@@ -15,6 +16,7 @@ type LoaderData = {
   seoTitle: string;
   seoDescription: string;
   ogImage?: string;
+  badgeHidden: boolean;
 };
 
 export const Route = createFileRoute("/l/$slug")({
@@ -26,6 +28,7 @@ export const Route = createFileRoute("/l/$slug")({
         auras: [],
         seoTitle: "AuraLink — Auragram",
         seoDescription: "A music-first link page built on Auragram.",
+        badgeHidden: false,
       };
     }
     let auras: SavedAura[] = [];
@@ -36,6 +39,7 @@ export const Route = createFileRoute("/l/$slug")({
       auras = rows.map(mapAuraRowToSaved);
       await hydratePublicAuraAudioUrls(auras);
     }
+    const { data: hidden } = await supabase.rpc("auralink_badge_hidden", { _page_id: page.id });
     const artist = page.artistName || page.title || "Artist";
     return {
       page,
@@ -45,6 +49,7 @@ export const Route = createFileRoute("/l/$slug")({
         page.seoDescription ||
         `Listen to ${artist}, play their Auras, and find every official link — a music-first link page built on Auragram.`,
       ogImage: page.socialPreviewImage || page.profileImageUrl,
+      badgeHidden: hidden === true,
     };
   },
   head: ({ params, loaderData }) => {
@@ -95,7 +100,7 @@ export const Route = createFileRoute("/l/$slug")({
 });
 
 function PublicAuraLink() {
-  const { page, auras } = useLoaderData({ from: "/l/$slug" });
+  const { page, auras, badgeHidden } = useLoaderData({ from: "/l/$slug" });
   const [mounted, setMounted] = useState(false);
   const viewTracked = useRef(false);
   useEffect(() => setMounted(true), []);
@@ -157,6 +162,7 @@ function PublicAuraLink() {
         page={page}
         auras={auras}
         viralFooter
+        hideBadge={badgeHidden}
         onEvent={(t) => trackPageEvent(page.id, t)}
       />
     </div>

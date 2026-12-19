@@ -1,3 +1,4 @@
+import { handlePlanLimit } from "@/lib/upgradePrompt";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Nav } from "@/components/Nav";
@@ -169,7 +170,7 @@ function AddArtist({ userId, onCancel, onCreated }: { userId: string; onCancel: 
       });
       onCreated(a);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not create");
+      if (!handlePlanLimit(e)) toast.error(e instanceof Error ? e.message : "Could not create");
     }
   };
   return (

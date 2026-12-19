@@ -1,3 +1,5 @@
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { toast } from "sonner";
@@ -61,6 +63,9 @@ import { listMyAuras, mapAuraRowToSaved, hydrateSavedAuraAudioUrls } from "@/lib
 import { type SavedAura } from "@/lib/farm";
 import { HelpLink } from "@/components/HelpLink";
 import { getPageAnalytics, type PageAnalytics } from "@/lib/analytics";
+import { handlePlanLimit, promptUpgrade } from "@/lib/upgradePrompt";
+import { usePlan } from "@/hooks/usePlan";
+import { PLAN_LIMITS, atLimit, insightsRangeLabel } from "@/lib/plans";
 
 function newAuraLinkId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -121,17 +126,21 @@ export function AuraLinkBuilder() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Insights (last 30 days) for the page being edited.
+  const { plan, usage: planUsage, refresh: refreshPlan } = usePlan();
+  const [hideBadge, setHideBadge] = useState(false);
+  const canHideBadge = plan !== "free";
+
+  // Insights for the page being edited, as far back as the plan includes.
   const [analytics, setAnalytics] = useState<PageAnalytics | null>(null);
   useEffect(() => {
     setAnalytics(null);
     if (!editingId) return;
     let cancelled = false;
-    getPageAnalytics(editingId)
+    getPageAnalytics(editingId, PLAN_LIMITS[plan].insights_days)
       .then((a) => { if (!cancelled) setAnalytics(a); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [editingId]);
+  }, [editingId, plan]);
 
   // Form state
   const [mode, setMode] = useState<AuraLinkMode>("mixed");
@@ -241,6 +250,7 @@ export function AuraLinkBuilder() {
     setSeoTitle("");
     setSeoDescription("");
     setSocialPreviewImage("");
+    setHideBadge(false);
   }, [profile]);
 
   // Load an existing AuraLink into the form for editing.
@@ -251,6 +261,7 @@ export function AuraLinkBuilder() {
       return;
     }
     setEditingId(p.id);
+    setHideBadge(p.hideBadge === true);
     setMode(p.mode);
     setTitle(p.title);
     setArtistName(p.artistName);
@@ -511,8 +522,15 @@ export function AuraLinkBuilder() {
       toast.error("You need to sign in to do that.");
       return;
     }
-    setPublishing(true);
     const isEdit = !!editingId;
+    if (!isEdit) {
+      const latest = (await refreshPlan()) ?? planUsage;
+      if (latest && atLimit(latest.plan, "auralinks", latest.auralinks)) {
+        promptUpgrade("auralinks");
+        return;
+      }
+    }
+    setPublishing(true);
     try {
       const finalSlug = isEdit
         ? computedSlug
@@ -542,6 +560,7 @@ export function AuraLinkBuilder() {
         seoTitle: seoTitle.trim() || undefined,
         seoDescription: seoDescription.trim() || undefined,
         socialPreviewImage: socialPreviewImage || undefined,
+        hideBadge: canHideBadge && hideBadge,
       };
       if (isEdit) {
         await updateAuraLink(id, profile.id, page);
@@ -549,11 +568,12 @@ export function AuraLinkBuilder() {
         await saveAuraLink(profile.id, page);
       }
       await refreshSaved();
+      void refreshPlan();
       toast.success(isEdit ? "AuraLink updated." : "AuraLink published.");
       navigate({ to: "/l/$slug", params: { slug: finalSlug } });
     } catch (e) {
       console.error(e);
-      toast.error("Could not save AuraLink. Please try again.");
+      if (!handlePlanLimit(e)) toast.error("Could not save AuraLink. Please try again.");
     } finally {
       setPublishing(false);
     }
@@ -618,7 +638,7 @@ export function AuraLinkBuilder() {
           <section className="mt-8 mx-auto max-w-xl animate-fade-up">
             <div className="glass-card rounded-2xl p-4">
               <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                <BarChart3 className="h-3.5 w-3.5" /> Insights · Last 30 days
+                <BarChart3 className="h-3.5 w-3.5" /> Insights · {insightsRangeLabel(plan)}
               </div>
               <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                 {[
@@ -639,6 +659,15 @@ export function AuraLinkBuilder() {
               <p className="mt-3 text-[11px] text-muted-foreground text-center">
                 Share your AuraLink on socials to grow these numbers.
               </p>
+              {plan !== "studio" && (
+                <button
+                  type="button"
+                  onClick={() => promptUpgrade("insights")}
+                  className="mx-auto mt-1 flex min-h-11 items-center text-[11px] text-foreground/80 underline underline-offset-4"
+                >
+                  See more history
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -1693,6 +1722,30 @@ export function AuraLinkBuilder() {
 
 
             {/* SEO & sharing */}
+            <Section title="Auragram badge">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+                <div className="min-w-0">
+                  <Label htmlFor="hide-badge" className="text-sm">Hide &quot;Made with Auragram&quot;</Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {canHideBadge
+                      ? "Removes the Auragram badge and button from the bottom of your public AuraLink."
+                      : "Available on Pro and Studio."}
+                  </p>
+                </div>
+                {canHideBadge ? (
+                  <Switch id="hide-badge" checked={hideBadge} onCheckedChange={setHideBadge} />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => promptUpgrade("badge")}
+                    className="inline-flex min-h-11 items-center rounded-full glass px-4 text-xs"
+                  >
+                    Upgrade
+                  </button>
+                )}
+              </div>
+            </Section>
+
             <Section title="SEO & sharing">
               <p className="text-xs text-muted-foreground mb-3">
                 How your AuraLink appears in search results, social previews, and link unfurls.

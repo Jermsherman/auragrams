@@ -34,6 +34,7 @@ What Auragram can do today:
 - Build an AuraLink: a public music page with playable Auras and streaming links (build_auralink).
 - Discover other artists, follow, react and comment (discover).
 - A full guide (guide).
+- Plans (plans): Free ($0: 3 saved Auras, 1 AuraLink, 10 assistant messages a day, 7 days of insights), Pro ($9 a month or $79 a year: unlimited Auras, 3 AuraLinks, badge removal, 90 days of insights, 100 messages a day) and Studio ($24 a month or $199 a year: unlimited AuraLinks and artist identities, all-time insights, 500 messages a day). Billing is under Plan & billing in the account menu.
 
 You can also help directly in this chat with writing and planning: captions, bios, release plans, checklists, pitch emails, ideas.
 
@@ -53,6 +54,20 @@ export const askAuragram = createServerFn({ method: "POST" })
     if (!last || last.role !== "user") return { ok: false, error: "Ask a question to get started." };
 
     const { supabase, userId } = context;
+
+    // Count this message against the plan's daily allowance before any model call.
+    const { data: gate, error: gateError } = await supabase.rpc("consume_assistant_message");
+    if (gateError || !gate || typeof gate !== "object" || Array.isArray(gate)) {
+      console.error("[askAuragram] usage check failed", gateError);
+      return { ok: false, error: "Auragram couldn't answer just now. Please try again." };
+    }
+    if (gate["allowed"] !== true) {
+      return {
+        ok: false,
+        limitReached: true,
+        error: `You've used today's ${String(gate["limit"])} assistant messages. They reset at midnight UTC, or you can upgrade for more.`,
+      };
+    }
 
     // Artist context, read as the signed-in user so access rules still apply.
     let contextText = "The artist has not saved anything yet.";

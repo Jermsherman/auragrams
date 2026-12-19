@@ -66,6 +66,25 @@ export type Database = {
           },
         ]
       }
+      assistant_usage: {
+        Row: {
+          count: number
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aura_comments: {
         Row: {
           aura_id: string
@@ -242,6 +261,7 @@ export type Database = {
           custom_links: NonNullable<Json>
           description: string | null
           featured_aura_id: string | null
+          hide_badge: boolean
           id: string
           mode: string
           profile_image_url: string | null
@@ -266,6 +286,7 @@ export type Database = {
           custom_links?: NonNullable<Json>
           description?: string | null
           featured_aura_id?: string | null
+          hide_badge?: boolean
           id?: string
           mode?: string
           profile_image_url?: string | null
@@ -289,6 +310,7 @@ export type Database = {
           custom_links?: NonNullable<Json>
           description?: string | null
           featured_aura_id?: string | null
+          hide_badge?: boolean
           id?: string
           mode?: string
           profile_image_url?: string | null
@@ -559,6 +581,58 @@ export type Database = {
         }
         Relationships: []
       }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          environment: string
+          id: string
+          last_event_at: string | null
+          paddle_customer_id: string
+          paddle_subscription_id: string
+          price_id: string
+          product_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          environment?: string
+          id?: string
+          last_event_at?: string | null
+          paddle_customer_id: string
+          paddle_subscription_id: string
+          price_id: string
+          product_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          environment?: string
+          id?: string
+          last_event_at?: string | null
+          paddle_customer_id?: string
+          paddle_subscription_id?: string
+          price_id?: string
+          product_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       public_profiles: {
@@ -588,9 +662,18 @@ export type Database = {
       }
     }
     Functions: {
+      auralink_badge_hidden: { Args: { _page_id: string }; Returns: boolean }
+      consume_assistant_message: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_plan_usage: { Args: Record<PropertyKey, never>; Returns: Json }
       get_shareable_auras: { Args: { _ids: string[] }; Returns: Json }
+      insights_cutoff: { Args: Record<PropertyKey, never>; Returns: string }
       is_username_available: { Args: { _username: string }; Returns: boolean }
+      plan_for_user: { Args: { _auth_user_id: string }; Returns: string }
+      plan_limit: { Args: { _key: string; _plan: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never
