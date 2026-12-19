@@ -43,7 +43,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What is an Aura?",
-        a: "An Aura is the visual identity of a single track. It carries a palette, a mood set, an energy level, a musical key, reactive bands that move with the audio, collectible traits, and a story you write. It has its own page and can be added to your AuraLink.",
+        a: "An Aura is the visual identity of a single track. It carries a palette, a mood set, a musical key, reactive bands that move with the audio, collectible traits, and a story you write. It has its own page and can be added to your AuraLink.",
       },
       {
         q: "What is an Aurascope?",
@@ -131,7 +131,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Song personality profile and traits",
-        a: "Each Aura gets a written personality profile and a set of traits derived from its audio — things like bass weight, energy, and brightness — with an explanation of where each trait came from.",
+        a: "Each Aura gets a written personality profile and a set of traits derived from its audio — things like bass weight, tempo, and brightness — with an explanation of where each trait came from.",
       },
       {
         q: "Auracles",
@@ -145,7 +145,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "What happens when I upload a song?",
-        a: "The file uploads, gets compressed to a lightweight version for playback, and is analyzed in your browser. Auragram reads the waveform to estimate key, energy, brightness, dynamics, and frequency balance, then uses those numbers to build the palette, the traits, and the motion of your Aura.",
+        a: "The file uploads, gets compressed to a lightweight version for playback, and is analyzed in your browser. Auragram reads the waveform to estimate key, tempo, brightness, dynamics, and frequency balance, then uses those numbers to build the palette, the traits, and the motion of your Aura.",
       },
       {
         q: "How is the palette chosen?",
@@ -359,7 +359,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Mood and key detection are estimates",
-        a: "Key, energy, and mood are heuristic readings of the waveform, not the output of a trained musicologist. Treat them as strong suggestions and override them freely.",
+        a: "Key, tempo, and mood are heuristic readings of the waveform, not the output of a trained musicologist. Treat them as strong suggestions and override them freely.",
       },
       {
         q: "Auras are deterministic",

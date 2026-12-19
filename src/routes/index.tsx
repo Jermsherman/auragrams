@@ -7,7 +7,6 @@ import { Aurascope } from "@/components/Aurascope";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { RecentAurasShelf } from "@/components/RecentAurasShelf";
 import { CommandHome } from "@/components/CommandHome";
-import { Progress } from "@/components/ui/progress";
 import { ArrowRight, Sparkles, Share2, Wand2, Link2, UploadCloud } from "lucide-react";
 
 import { FaqPreview } from "@/components/FaqPreview";
@@ -179,14 +178,6 @@ function Index() {
                       </span>
                     ))}
                   </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
-                    <span>Energy</span>
-                    <span className="text-foreground/80">{contrasting.energy}%</span>
-                  </div>
-                  <Progress value={contrasting.energy} className="h-2" />
                 </div>
 
                 <div className="flex items-baseline gap-2 text-sm">

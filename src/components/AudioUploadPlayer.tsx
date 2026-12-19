@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { AlertCircle, Pause, Pin, Play, Repeat, X } from "lucide-react";
-import { createAudioMetrics, startMetricsLoop, type AudioMetrics } from "@/lib/audioBands";
+import { configureAnalyser, createAudioMetrics, startMetricsLoop, type AudioMetrics } from "@/lib/audioBands";
 import { subscribeFrame } from "@/lib/rafTicker";
 import {
   PASSAGE_SECONDS,
   clearPassage,
+  leavesPassage,
   loadPassage,
   loopJump,
   passageAt,
@@ -196,8 +197,7 @@ export function AudioUploadPlayer({
       const ctx = new Ctx();
       const source = ctx.createMediaElementSource(a);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.7;
+      configureAnalyser(analyser);
       source.connect(analyser);
       analyser.connect(ctx.destination);
 
@@ -250,6 +250,9 @@ export function AudioUploadPlayer({
       if (!a) return;
       const max = isFinite(a.duration) ? a.duration : duration;
       const t = Math.max(0, Math.min(max || 0, seconds));
+      // Seeking away from a looping passage ends the loop; the pin stays.
+      const p = passageRef.current;
+      if (p && loopingRef.current && leavesPassage(t, p)) setLooping(false);
       a.currentTime = t;
       setTime(t);
       if (andPlay && a.paused) void play();

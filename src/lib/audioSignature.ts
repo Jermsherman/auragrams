@@ -179,6 +179,18 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoEsti
   }
   if (maxFull <= 1e-12) return null;
 
+  // Trailing 30 ms mean: a sustained tone's power ripples from frame to frame
+  // (the hop is not a whole number of its cycles), and that ripple must not
+  // read as a beat.
+  const span = Math.max(2, Math.round(fps * 0.03));
+  for (const e of [full, low]) {
+    for (let i = frames - 1; i >= 0; i--) {
+      let s = 0;
+      for (let j = 0; j < span; j++) s += e[Math.max(0, i - j)] ?? 0;
+      e[i] = s / span;
+    }
+  }
+
   // Onset strength: rises in compressed energy, full mix plus low end.
   const raw = new Float32Array(frames);
   const comp = (e: number, max: number) => (max > 0 ? Math.log1p((200 * e) / max) : 0);
@@ -187,7 +199,7 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoEsti
   for (let f = 1; f < frames; f++) {
     const cf = comp(full[f], maxFull);
     const cl = comp(low[f], maxLow);
-    raw[f] = Math.max(0, cf - prevF) + Math.max(0, cl - prevL);
+    raw[f] = Math.max(0, cf - prevF - 0.08) + Math.max(0, cl - prevL - 0.08);
     prevF = cf;
     prevL = cl;
   }
@@ -303,6 +315,17 @@ export function computeLevels(mono: Float32Array, buckets = LEVEL_BUCKETS): numb
  * short or too even for that to mean anything.
  */
 export function findLift(levels: number[], durationSec: number): number | null {
+  return findLiftDetail(levels, durationSec)?.atSec ?? null;
+}
+
+/**
+ * The lift, how large it is, and the largest other rise elsewhere in the
+ * song (`rival`), so callers can tell a clear lift from one of several.
+ */
+export function findLiftDetail(
+  levels: number[],
+  durationSec: number,
+): { atSec: number; gain: number; rival: number } | null {
   const n = levels.length;
   if (n < 16 || durationSec < 30) return null;
   const w = Math.max(2, Math.round((6 / durationSec) * n));
@@ -310,20 +333,26 @@ export function findLift(levels: number[], durationSec: number): number | null {
   const prefix = new Float64Array(n + 1);
   for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i] + levels[i] / 255;
   const avg = (from: number, to: number) => (prefix[to] - prefix[from]) / (to - from);
+  const gainAt = (i: number): number => {
+    if ((i / n) * durationSec < 5) return 0;
+    const after = avg(i, i + w);
+    return after >= 0.5 ? after - avg(i - w, i) : 0;
+  };
   let best = -1;
   let bestGain = 0;
   for (let i = w; i <= n - w; i++) {
-    if ((i / n) * durationSec < 5) continue;
-    const before = avg(i - w, i);
-    const after = avg(i, i + w);
-    const gain = after - before;
-    if (gain > bestGain && after >= 0.5) {
+    const gain = gainAt(i);
+    if (gain > bestGain) {
       bestGain = gain;
       best = i;
     }
   }
   if (best < 0 || bestGain < 0.18) return null;
-  return Math.round((best / n) * durationSec * 10) / 10;
+  let rival = 0;
+  for (let i = w; i <= n - w; i++) {
+    if (Math.abs(i - best) >= 2 * w) rival = Math.max(rival, gainAt(i));
+  }
+  return { atSec: Math.round((best / n) * durationSec * 10) / 10, gain: bestGain, rival };
 }
 
 export function buildAudioIdentity(

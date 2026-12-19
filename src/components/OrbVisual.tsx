@@ -264,9 +264,9 @@ export function OrbVisual({
       //   mids (200 Hz–4 kHz) → the glow brightens
       //   highs (4 kHz+) → sparkle
       //   bright attacks → a quick flash
-      const bassN = clamp01((bass - 0.3) / 0.55);
-      const midN = clamp01((mid - 0.18) / 0.5);
-      const highN = clamp01((treble - 0.04) / 0.35);
+      const bassN = clamp01((bass - 0.12) / 0.78);
+      const midN = clamp01((mid - 0.08) / 0.72);
+      const highN = clamp01((treble - 0.055) / 0.68);
       const tScale = 1 + bassN * 0.14 * motionK;
       const tGlow = 0.5 + midN * 1.05;
       const tBass = 1 + bassN * 0.34 * motionK;

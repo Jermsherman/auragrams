@@ -14,7 +14,6 @@ const SOURCE_LABEL: Record<SourceType, string> = {
 export function AuraProfileCard({
   name,
   moods,
-  energy,
   description,
   palette,
   musicalKey,
@@ -36,7 +35,8 @@ export function AuraProfileCard({
 }: {
   name: string;
   moods: string[];
-  energy: number;
+  /** Kept for callers; no longer shown. */
+  energy?: number;
   description: string;
   palette: PaletteKey;
   musicalKey?: string;
@@ -117,19 +117,9 @@ export function AuraProfileCard({
 
       <div className="mt-5 grid grid-cols-2 gap-2">
         <Trait label="Key" value={musicalKey ?? "Unknown"} hint={keyDetected ? "detected" : undefined} />
-        <Trait label="Energy" value={`${energy}%`} />
         {showPitch && <Trait label="Pitch Center" value={pitchCenter!.note} hint={`${Math.round(pitchCenter!.hz)} Hz`} />}
         {!showPitch && tempoBand && <Trait label="Tempo" value={tempoBand} />}
         {density && <Trait label="Density" value={density} />}
-      </div>
-      <div className="mt-4">
-        <div className="flex justify-between text-[10px] uppercase tracking-[0.24em] text-muted-foreground mb-1.5">
-          <span>Energy</span>
-          <span className="tabular-nums text-foreground/85">{energy}%</span>
-        </div>
-        <div className="h-1.5 rounded-full bg-foreground/10 overflow-hidden">
-          <div className="h-full rounded-full" style={{ width: `${energy}%`, background: grad }} />
-        </div>
       </div>
 
       <Section title="Vibe" defaultOpen>

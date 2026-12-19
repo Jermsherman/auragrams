@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { createAudioMetrics, startMetricsLoop, type AudioMetrics } from "@/lib/audioBands";
+import { configureAnalyser, createAudioMetrics, startMetricsLoop, type AudioMetrics } from "@/lib/audioBands";
 
 export type { AudioMetrics } from "@/lib/audioBands";
 
@@ -28,8 +28,7 @@ export function useAudioAnalyser(audioRef: React.RefObject<HTMLAudioElement | nu
       const ctx = new Ctx();
       const source = ctx.createMediaElementSource(audio);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.7;
+      configureAnalyser(analyser);
       source.connect(analyser);
       analyser.connect(ctx.destination);
 

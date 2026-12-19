@@ -19,6 +19,11 @@ export function loopJump(time: number, passage: Passage): number | null {
   return time >= passage.end - 0.02 && time < passage.end + 0.75 ? passage.start : null;
 }
 
+/** True when a seek lands outside the passage, which ends its loop but keeps the pin. */
+export function leavesPassage(time: number, passage: Passage): boolean {
+  return time < passage.start - 0.05 || time >= passage.end;
+}
+
 function valid(p: unknown): p is Passage {
   if (!p || typeof p !== "object") return false;
   const o = p as Record<string, unknown>;

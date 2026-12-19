@@ -10,6 +10,7 @@ import {
   Layers,
   Palette,
   Pencil,
+  Play,
   Share2,
   Shuffle,
   Sparkles,
@@ -39,6 +40,7 @@ import type { AudioMetrics } from "@/lib/audioBands";
 import { KEY_MIN_CONFIDENCE } from "@/lib/audioSignature";
 import type { AuraStatus } from "@/lib/auraStatus";
 import type { SongReading } from "@/lib/songContour";
+import { songMoments } from "@/lib/songMoments";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 
@@ -112,7 +114,6 @@ export function UploadedAuraView({
   const metricsRef = useRef<React.MutableRefObject<AudioMetrics> | null>(null);
   const [, force] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const p = getPersonality(track.palette);
@@ -137,9 +138,22 @@ export function UploadedAuraView({
     : reading?.key && reading.key.confidence >= KEY_MIN_CONFIDENCE
       ? reading.key.key
       : null;
-  const length = duration || identity?.durationSec || track.audioDurationSeconds || 0;
-  const lift = identity?.liftAtSec ?? null;
-  const hasDetails = length > 0 || identity?.bpm != null || !!key || lift != null;
+  const moments = audioUrl ? songMoments(identity) : [];
+  const facts = [identity?.bpm != null ? `${Math.round(identity.bpm)} BPM` : null, key || null].filter(
+    (x): x is string => !!x,
+  );
+  // The serial only ever comes from this track's own saved audio identity.
+  const serial = track.audioIdentity?.serial ?? null;
+  const swatches = Array.from(
+    new Set(
+      (track.colors?.swatches?.length
+        ? track.colors.swatches
+        : track.colors
+          ? [track.colors.primary, track.colors.secondary, track.colors.accent]
+          : p.stops
+      ).filter(Boolean),
+    ),
+  ).slice(0, 4);
   const isCreator = isOwner || isGuestCreator;
 
   return (
@@ -163,12 +177,34 @@ export function UploadedAuraView({
               {track.title}
             </h1>
             {artist && <p className="mt-1.5 truncate text-base text-muted-foreground">{artist}</p>}
-            <p className="mt-3 flex items-baseline justify-center gap-3 lg:mt-5 lg:justify-start">
-              <span className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">Aura</span>
-              <span className="aura-name min-w-0 truncate font-display text-xl sm:text-2xl">
-                {track.auraName}
-              </span>
-            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 lg:mt-5 lg:justify-start">
+              <p className="flex min-w-0 max-w-full items-baseline gap-3">
+                <span className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">Aura</span>
+                <span className="aura-name min-w-0 truncate font-display text-xl sm:text-2xl">
+                  {track.auraName}
+                </span>
+              </p>
+              <p className="flex shrink-0 items-center gap-2.5" data-testid="aura-signature">
+                <span className="flex items-center gap-1" aria-hidden>
+                  {swatches.map((c) => (
+                    <span
+                      key={c}
+                      className="h-2.5 w-2.5 rounded-full ring-1 ring-foreground/20"
+                      style={{ background: c }}
+                    />
+                  ))}
+                </span>
+                {serial && (
+                  <span
+                    className="text-xs tabular-nums tracking-[0.12em] text-foreground/75"
+                    title="Read from the sound of this track. The same audio always gives the same one."
+                  >
+                    <span className="sr-only">Signature </span>
+                    {serial}
+                  </span>
+                )}
+              </p>
+            </div>
           </div>
 
           <div
@@ -202,7 +238,6 @@ export function UploadedAuraView({
                 accent={accent}
                 glow={glow}
                 onPlayingChange={setPlaying}
-                onDuration={setDuration}
                 onAnalyserReady={(a) => {
                   analyserRef.current = a;
                   force((n) => n + 1);
@@ -302,31 +337,32 @@ export function UploadedAuraView({
             <SongNote note={note} editable={canEditNote} onSave={onSaveNote} />
           )}
 
-          {hasDetails && (
-            <dl className="glass grid grid-cols-2 gap-x-6 gap-y-4 rounded-2xl px-5 py-4 sm:flex sm:flex-wrap sm:items-end sm:gap-x-10">
-              {length > 0 && <Detail label="Length" value={clock(length)} />}
-              {identity?.bpm != null && (
-                <Detail label="Tempo" value={`${Math.round(identity.bpm)} BPM`} hint="estimated" />
-              )}
-              {key && <Detail label="Key" value={key} hint="estimated" />}
-              {lift != null && audioUrl && (
-                <div>
-                  <dt className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                    Biggest lift
-                  </dt>
-                  <dd className="mt-1">
+          {(moments.length > 0 || facts.length > 0) && (
+            <section aria-label="Song details" className="space-y-3">
+              {moments.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {moments.map((m) => (
                     <button
+                      key={m.id}
                       type="button"
-                      onClick={() => deckRef.current?.seekTo(lift, true)}
-                      aria-label={`Jump to the biggest lift at ${clock(lift)}`}
-                      className="font-display text-lg tabular-nums text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
+                      onClick={() => deckRef.current?.seekTo(m.atSec, true)}
+                      aria-label={`Play from ${clock(m.atSec)}, ${m.label.toLowerCase()}`}
+                      className="inline-flex h-11 items-center gap-2.5 rounded-full glass pl-3.5 pr-4 text-foreground transition-colors hover:bg-foreground/10 press-depth"
                     >
-                      {clock(lift)}
+                      <Play className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                      <span className="font-display text-base tabular-nums">{clock(m.atSec)}</span>
+                      <span className="text-xs text-muted-foreground">{m.label}</span>
                     </button>
-                  </dd>
+                  ))}
                 </div>
               )}
-            </dl>
+              {facts.length > 0 && (
+                <p className="text-sm tabular-nums text-foreground/85" data-testid="song-facts">
+                  {facts.join(" · ")}
+                  <span className="ml-2 text-xs text-muted-foreground">estimated</span>
+                </p>
+              )}
+            </section>
           )}
 
           {track.streaming && <StreamingChips links={track.streaming} />}
@@ -375,13 +411,6 @@ export function UploadedAuraView({
                   )}
                   {statusControl}
                   <BandDriveInfo bands={track.bands} hasVocals={track.hasVocals !== false} />
-                  {track.audioIdentity && (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Signature{" "}
-                      <span className="tabular-nums text-foreground">{track.audioIdentity.serial}</span>,
-                      read from the sound of this track. The same audio always gives the same one.
-                    </p>
-                  )}
                   {isOwner && saved && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -419,18 +448,6 @@ export function UploadedAuraView({
       <div className="relative z-10 grid place-items-center pb-6 opacity-50">
         <Logo size={20} />
       </div>
-    </div>
-  );
-}
-
-function Detail({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-display text-lg tabular-nums text-foreground">
-        {value}
-        {hint && <span className="ml-2 font-sans text-xs text-muted-foreground">{hint}</span>}
-      </dd>
     </div>
   );
 }

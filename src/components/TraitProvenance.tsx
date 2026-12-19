@@ -7,9 +7,8 @@ import { ChevronDown, ScanLine } from "lucide-react";
 
 const ROWS: Array<{ label: string; from: string }> = [
   { label: "Hue", from: "Palette family from spectral centroid + dominant chroma" },
-  { label: "Cadence", from: "Motion archetype from BPM + energy variance" },
+  { label: "Cadence", from: "Motion archetype from the palette's character" },
   { label: "Grain", from: "Texture from high-frequency roll-off" },
-  { label: "Charge", from: "RMS energy within the track" },
   { label: "Weight", from: "Onset density (how packed the spectrum is)" },
   { label: "Pulse", from: "Detected BPM (raw)" },
   { label: "Root", from: "Key + mode from chroma detection" },

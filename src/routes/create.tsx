@@ -1004,8 +1004,6 @@ function CreatePage() {
                       {[
                         keyDetection && keyDetection.confidence >= 0.15 ? keyDetection.key : null,
                         audioId?.bpm != null ? `about ${Math.round(audioId.bpm)} BPM` : null,
-                        // energy is already a 0–100 reading
-                        features ? `${Math.round(features.energy)}% energy` : null,
                         moods.slice(0, 2).join(" · "),
                       ]
                         .filter(Boolean)

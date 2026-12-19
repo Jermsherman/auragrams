@@ -57,16 +57,34 @@ export function bandBinRanges(sampleRate: number, binCount: number): BandRanges 
   };
 }
 
-function mean(freq: ArrayLike<number>, r: BinRange): number {
-  if (r.hi <= r.lo) return 0;
-  let s = 0;
-  for (let i = r.lo; i < r.hi; i++) s += freq[i];
-  return s / (r.hi - r.lo) / 255;
+/**
+ * Level of one band: mostly its RMS, plus a share of its loudest bin, so a
+ * single narrow tone (a sub, a whistle) is not averaged away by a wide band.
+ */
+function level(freq: ArrayLike<number>, r: BinRange): number {
+  const hi = Math.min(r.hi, freq.length);
+  const count = hi - r.lo;
+  if (count <= 0) return 0;
+  let sumSq = 0;
+  let max = 0;
+  for (let i = r.lo; i < hi; i++) {
+    const v = freq[i] ?? 0;
+    sumSq += v * v;
+    if (v > max) max = v;
+  }
+  return (0.78 * Math.sqrt(sumSq / count) + 0.22 * max) / 255;
 }
 
-/** Average level 0..1 in each Hz band of byte frequency data. */
+/** Level 0..1 in each Hz band of byte frequency data. */
 export function bandLevels(freq: ArrayLike<number>, ranges: BandRanges) {
-  return { bass: mean(freq, ranges.bass), mid: mean(freq, ranges.mid), high: mean(freq, ranges.high) };
+  return { bass: level(freq, ranges.bass), mid: level(freq, ranges.mid), high: level(freq, ranges.high) };
+}
+
+/** Analyser settings shared by every player: no built-in smearing, real headroom. */
+export function configureAnalyser(analyser: AnalyserNode) {
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0;
+  analyser.maxDecibels = -10;
 }
 
 export type MetricsState = { prev: Float32Array | null; fluxAvg: number };
@@ -74,10 +92,13 @@ export const createMetricsState = (): MetricsState => ({ prev: null, fluxAvg: 0 
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const settle = (v: number) => (v < 0.002 ? 0 : v);
+const FRAME_MS = 1000 / 60;
 
 /**
- * Advance the smoothed metrics by one frame. Fast attack, slower release;
- * with silent input every value falls back to exactly 0.
+ * Advance the smoothed metrics by `dtMs` of real time. Fast attack, slower
+ * release; with silent input every value falls back to exactly 0. Rates are
+ * written per 60 fps frame and rescaled, so a 120 Hz or a throttled display
+ * settles in the same wall-clock time.
  */
 export function updateAudioMetrics(
   m: AudioMetrics,
@@ -85,7 +106,11 @@ export function updateAudioMetrics(
   freq: ArrayLike<number>,
   ranges: BandRanges,
   state: MetricsState,
+  dtMs: number = FRAME_MS,
 ) {
+  const frames = Math.min(6, Math.max(0.25, dtMs / FRAME_MS));
+  /** A per-60fps-frame smoothing factor, rescaled to this frame's length. */
+  const k = (perFrame: number) => 1 - Math.pow(1 - perFrame, frames);
   let min = 255;
   let max = 0;
   let sumSq = 0;
@@ -102,11 +127,11 @@ export function updateAudioMetrics(
   const rms = Math.sqrt(sumSq / Math.max(1, count));
   const { bass, mid, high } = bandLevels(freq, ranges);
 
-  m.peak = settle(lerp(m.peak, peak, peak > m.peak ? 0.5 : 0.16));
-  m.volume = settle(lerp(m.volume, rms, rms > m.volume ? 0.45 : 0.16));
-  m.bass = settle(lerp(m.bass, bass, bass > m.bass ? 0.5 : 0.12));
-  m.mid = settle(lerp(m.mid, mid, mid > m.mid ? 0.35 : 0.12));
-  m.treble = settle(lerp(m.treble, high, high > m.treble ? 0.6 : 0.2));
+  m.peak = settle(lerp(m.peak, peak, k(peak > m.peak ? 0.5 : 0.16)));
+  m.volume = settle(lerp(m.volume, rms, k(rms > m.volume ? 0.45 : 0.16)));
+  m.bass = settle(lerp(m.bass, bass, k(bass > m.bass ? 0.5 : 0.12)));
+  m.mid = settle(lerp(m.mid, mid, k(mid > m.mid ? 0.35 : 0.12)));
+  m.treble = settle(lerp(m.treble, high, k(high > m.treble ? 0.6 : 0.2)));
 
   // Bright attacks: sudden new energy above the bass band.
   const from = ranges.mid.lo;
@@ -127,8 +152,8 @@ export function updateAudioMetrics(
     }
   }
   const burst = Math.min(1, Math.max(0, flux - state.fluxAvg * 1.5 - 0.004) * 14);
-  state.fluxAvg = lerp(state.fluxAvg, flux, 0.06);
-  m.transient = settle(Math.max(m.transient * 0.85, burst));
+  state.fluxAvg = lerp(state.fluxAvg, flux, k(0.06));
+  m.transient = settle(Math.max(m.transient * Math.pow(0.85, frames), burst));
 }
 
 /**
@@ -150,7 +175,10 @@ export function startMetricsLoop(
   metrics.frequency = freq;
   metrics.sampleRate = sampleRate;
   metrics.ready = true;
-  return subscribeFrame(() => {
+  let last = 0;
+  return subscribeFrame((now) => {
+    const dt = last ? now - last : FRAME_MS;
+    last = now;
     if (isActive()) {
       analyser.getByteTimeDomainData(wave);
       analyser.getByteFrequencyData(freq);
@@ -158,6 +186,6 @@ export function startMetricsLoop(
       wave.fill(128);
       freq.fill(0);
     }
-    updateAudioMetrics(metrics, wave, freq, ranges, state);
+    updateAudioMetrics(metrics, wave, freq, ranges, state, dt);
   });
 }

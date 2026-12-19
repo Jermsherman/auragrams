@@ -42,7 +42,7 @@ export type Trait = {
   id: string;
   /** short evocative label — "Hue", "Cadence", "Grain"… */
   label: string;
-  /** human value shown on the tile — "Ember & Jade", "Tide", "Charged · 74" */
+  /** human value shown on the tile — "Ember & Jade", "Tide", "Groove" */
   value: string;
   /** 0..1 uncommonness of *this measurement*, not of a random roll. */
   rarity: number;
@@ -115,38 +115,6 @@ function toSerial(t: TraitInput): string {
 
 function cap(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
-/** Uncommonness curve: 0 at the population mean (~55), rising toward the
- *  edges, but *labeled* descriptively so "quiet" and "loud" get different
- *  names — no fake symmetry. */
-function chargeTrait(energy: number): { value: string; rarity: number; detail: string } {
-  const e = Math.max(0, Math.min(100, Math.round(energy)));
-  const distance = Math.abs(e - 55) / 55; // 0..~0.82
-  const rarity = Math.min(0.85, Math.pow(distance, 1.2) + 0.12);
-  let name: string;
-  let feel: string;
-  if (e <= 20) {
-    name = "Still";
-    feel = "quiet and unhurried — room for every breath.";
-  } else if (e <= 45) {
-    name = "Warm";
-    feel = "low-simmer energy that keeps you in the pocket.";
-  } else if (e <= 70) {
-    name = "Charged";
-    feel = "confident momentum — the middle where songs land.";
-  } else if (e <= 88) {
-    name = "Blazing";
-    feel = "high transient intensity, driving hard.";
-  } else {
-    name = "Volatile";
-    feel = "peaks near the ceiling — this track burns.";
-  }
-  return {
-    value: `${name} · ${e}`,
-    rarity,
-    detail: `Charge ${e}/100 — ${feel}`,
-  };
 }
 
 function weightTrait(density?: string): { value: string; rarity: number; detail: string } {
@@ -253,7 +221,6 @@ export function computeAuraTraits(track: TraitInput): AuraTraits {
   const texture = p.texture;
 
   const hue = hueTrait(track.colors);
-  const charge = chargeTrait(track.energy ?? track.energyLevel ?? 50);
   const weight = weightTrait(track.density);
   const pulse = pulseTrait(track.tempoBand);
   const root = rootTrait(track);
@@ -285,13 +252,6 @@ export function computeAuraTraits(track: TraitInput): AuraTraits {
       detail: `${cap(texture)} — how light sits on the surface of the aura.`,
     },
     {
-      id: "charge",
-      label: "Charge",
-      value: charge.value,
-      rarity: charge.rarity,
-      detail: charge.detail,
-    },
-    {
       id: "weight",
       label: "Weight",
       value: weight.value,
@@ -315,7 +275,7 @@ export function computeAuraTraits(track: TraitInput): AuraTraits {
   ];
 
   // Tier = blend of mean rarity + the top-two outliers, so a single genuine
-  // outlier can lift the sheet without letting seven mid values drag it down.
+  // outlier can lift the sheet without letting the mid values drag it down.
   const mean = traits.reduce((a, t) => a + t.rarity, 0) / traits.length;
   const sorted = [...traits].map((t) => t.rarity).sort((a, b) => b - a);
   const topTwo = (sorted[0] + sorted[1]) / 2;

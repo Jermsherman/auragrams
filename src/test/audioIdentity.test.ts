@@ -11,7 +11,8 @@ import { bandBinRanges, bandLevels, binToHz, createAudioMetrics, createMetricsSt
 import { detectKeyFromSamples } from "@/lib/keyDetect";
 import { generateAura } from "@/lib/aura";
 import { computeAuraTraits } from "@/lib/auraTraits";
-import { loopJump, passageAt } from "@/lib/favoritePassage";
+import { leavesPassage, loopJump, passageAt } from "@/lib/favoritePassage";
+import { findLoudestStretch, songMoments } from "@/lib/songMoments";
 
 const SR = 22050;
 
@@ -234,5 +235,139 @@ describe("favourite passage", () => {
     expect(loopJump(50, p)).toBeNull();
     expect(loopJump(57.01, p)).toBe(42);
     expect(loopJump(120, p)).toBeNull();
+  });
+});
+
+describe("narrow peaks", () => {
+  const ranges = bandBinRanges(44100, 1024);
+
+  it("a single strong tone registers clearly instead of being averaged away", () => {
+    const f = new Uint8Array(1024);
+    f[Math.round((1000 / 22050) * 1024)] = 255;
+    const { mid, bass, high } = bandLevels(f, ranges);
+    // The old band mean gave 255 / 177 bins / 255, about 0.006.
+    expect(mid).toBeGreaterThan(0.25);
+    expect([bass, high]).toEqual([0, 0]);
+  });
+
+  it("uses 0.78 x RMS + 0.22 x loudest bin, and stays within 0..1", () => {
+    const f = new Uint8Array(1024);
+    const { lo, hi } = ranges.high;
+    f[lo] = 200;
+    f[lo + 1] = 100;
+    const count = hi - lo;
+    const expected = (0.78 * Math.sqrt((200 * 200 + 100 * 100) / count) + 0.22 * 200) / 255;
+    expect(bandLevels(f, ranges).high).toBeCloseTo(expected, 10);
+    expect(bandLevels(new Uint8Array(1024).fill(255), ranges)).toEqual({ bass: 1, mid: 1, high: 1 });
+  });
+
+  it("an empty band reads zero", () => {
+    expect(bandLevels(new Uint8Array(1024).fill(255), { ...ranges, high: { lo: 1024, hi: 1024 } }).high).toBe(0);
+    expect(bandLevels(new Uint8Array(0), ranges)).toEqual({ bass: 0, mid: 0, high: 0 });
+  });
+
+  it("settles in the same real time whatever the frame rate", () => {
+    const run = (dtMs: number) => {
+      const m = createAudioMetrics();
+      const state = createMetricsState();
+      const loud = new Uint8Array(1024).fill(220);
+      const wave = new Uint8Array(2048).fill(128);
+      const steps = (ms: number) => Math.round(ms / dtMs);
+      for (let i = 0; i < steps(500); i++) updateAudioMetrics(m, wave, loud, ranges, state, dtMs);
+      const held = m.bass;
+      for (let i = 0; i < steps(300); i++) updateAudioMetrics(m, wave, new Uint8Array(1024), ranges, state, dtMs);
+      return { held, after: m.bass };
+    };
+    const at60 = run(1000 / 60);
+    const at120 = run(1000 / 120);
+    const at30 = run(1000 / 30);
+    expect(at60.held).toBeGreaterThan(0.8);
+    expect(at120.after).toBeCloseTo(at60.after, 2);
+    expect(at30.after).toBeCloseTo(at60.after, 2);
+    expect(at60.after).toBeLessThan(at60.held / 2);
+  });
+});
+
+describe("tempo regression", () => {
+  /** 4 s silence, 4 s 80 Hz, 4 s 1100 Hz, 4 s 8900 Hz, 4 s silence. */
+  function toneSteps(sr: number): Float32Array {
+    const hz = [0, 80, 1100, 8900, 0];
+    const out = new Float32Array(20 * sr);
+    for (let i = 0; i < out.length; i++) {
+      const f = hz[Math.floor(i / sr / 4)] ?? 0;
+      out[i] = f ? 0.5 * Math.sin((2 * Math.PI * f * i) / sr) : 0;
+    }
+    return out;
+  }
+
+  it.each([80, 94, 120, 128, 150])("reads a %i BPM beat correctly", (bpm) => {
+    for (const sr of [SR, 44100]) {
+      const t = estimateTempo(fourOnTheFloor(bpm, 24, 0.8, sr), sr);
+      expect(t?.reliable).toBe(true);
+      expect(Math.round(t!.bpm)).toBe(bpm);
+    }
+  });
+
+  it("gives no tempo for sustained tones stepping between silence, 80, 1100 and 8900 Hz", () => {
+    for (const sr of [SR, 44100]) {
+      const t = estimateTempo(toneSteps(sr), sr);
+      expect(t?.reliable ?? false).toBe(false);
+      expect(buildAudioIdentity(toneSteps(sr), sr).bpm).toBeNull();
+    }
+  });
+
+  it("gives no tempo for a steady low tone, whose frame power ripples", () => {
+    expect(estimateTempo(sine(80, 20, 0.5, 44100), 44100)?.reliable ?? false).toBe(false);
+    expect(estimateTempo(sine(8900, 20, 0.5, 44100), 44100)?.reliable ?? false).toBe(false);
+  });
+});
+
+describe("song moments", () => {
+  // One bucket per second over a 240 s song.
+  const fill = (n: number, v: number) => new Array<number>(n).fill(v);
+  const song = [...fill(80, 60), ...fill(40, 230), ...fill(60, 150), ...fill(30, 255), ...fill(30, 150)];
+
+  it("offers the biggest lift and a separate loudest stretch, in song order", () => {
+    const m = songMoments({ levels: song, durationSec: 240, liftAtSec: findLift(song, 240) });
+    expect(m.map((x) => x.id)).toEqual(["lift", "loudest"]);
+    expect(m[0]!.atSec).toBeCloseTo(80, 0);
+    expect(m[1]!.atSec).toBeCloseTo(180, 0);
+  });
+
+  it("offers nothing for a flat song, a short clip or missing data", () => {
+    expect(songMoments({ levels: fill(240, 200), durationSec: 240, liftAtSec: null })).toEqual([]);
+    expect(songMoments({ levels: [...fill(120, 60), ...fill(120, 230)], durationSec: 20, liftAtSec: null })).toEqual([]);
+    expect(songMoments({ levels: [], durationSec: 240, liftAtSec: 30 })).toEqual([]);
+    expect(songMoments(null)).toEqual([]);
+  });
+
+  it("leaves out a loudest stretch that ties with another", () => {
+    const twin = [...fill(60, 80), ...fill(30, 240), ...fill(60, 80), ...fill(30, 240), ...fill(60, 80)];
+    expect(findLoudestStretch(twin, 240)).toBeNull();
+    // Two equal rises: neither is "the" biggest lift either.
+    expect(songMoments({ levels: twin, durationSec: 240, liftAtSec: findLift(twin, 240) })).toEqual([]);
+  });
+
+  it("does not list the loudest stretch twice when the lift leads into it", () => {
+    const build = [...fill(120, 60), ...fill(120, 230)];
+    const m = songMoments({ levels: build, durationSec: 240, liftAtSec: findLift(build, 240) });
+    expect(m.map((x) => x.id)).toEqual(["lift"]);
+  });
+
+  it("seeking outside a looping passage leaves it; seeking inside does not", () => {
+    const p = { start: 20, end: 35 };
+    expect(leavesPassage(80, p)).toBe(true);
+    expect(leavesPassage(5, p)).toBe(true);
+    expect(leavesPassage(35, p)).toBe(true);
+    expect(leavesPassage(20, p)).toBe(false);
+    expect(leavesPassage(27.5, p)).toBe(false);
+  });
+});
+
+describe("no energy rating", () => {
+  it("the trait sheet carries no Charge score", () => {
+    const sheet = computeAuraTraits({ id: "x", palette: "warm", energy: 74 });
+    expect(sheet.traits.map((t) => t.id)).not.toContain("charge");
+    expect(JSON.stringify(sheet.traits)).not.toMatch(/charge|energy/i);
   });
 });
