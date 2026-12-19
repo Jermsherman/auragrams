@@ -21,7 +21,8 @@ const STEPS = [
   { label: "Revealing your Aura…", sub: "Deterministic — the same song, always" },
 ];
 
-const TOTAL_MS = 1500;
+// Kept for old links only; new uploads go straight to their Aura.
+const TOTAL_MS = 400;
 
 function GeneratingPage() {
   const { id } = Route.useSearch();
@@ -33,9 +34,10 @@ function GeneratingPage() {
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / TOTAL_MS);
+      // The first frame's timestamp can precede `start`; never step backwards.
+      const p = Math.max(0, Math.min(1, (now - start) / TOTAL_MS));
       setProgress(p);
-      const idx = Math.min(STEPS.length - 1, Math.floor(p * STEPS.length));
+      const idx = Math.max(0, Math.min(STEPS.length - 1, Math.floor(p * STEPS.length)));
       setStep(idx);
       if (p < 1) raf = requestAnimationFrame(tick);
     };
@@ -43,7 +45,7 @@ function GeneratingPage() {
     const tGo = setTimeout(() => {
       if (id) nav({ to: "/aura/$id", params: { id }, search: { reveal: "1" as const } });
       else nav({ to: "/" });
-    }, TOTAL_MS + 150);
+    }, TOTAL_MS);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(tGo);

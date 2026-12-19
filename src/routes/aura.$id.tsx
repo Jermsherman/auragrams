@@ -1,6 +1,10 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import type { AudioMetrics } from "@/hooks/useAudioAnalyser";
+import type { AudioMetrics } from "@/lib/audioBands";
+import { UploadedAuraView } from "@/components/UploadedAuraView";
+import { readSongFromUrl, type SongReading } from "@/lib/songContour";
+import { isAudioIdentity } from "@/lib/audioSignature";
+import { resolveBands } from "@/lib/auraBands";
 import { BandDriveInfo } from "@/components/BandDriveInfo";
 
 import { Logo } from "@/components/Logo";
@@ -19,7 +23,7 @@ import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { ArrowLeft, Bookmark, BookmarkCheck, Trash2, Share2, Sparkles, Layers, Palette, Shuffle } from "lucide-react";
 import { isAuraSaved, saveAuraFromTrack, deleteAura as deleteAuraLocal, getSavedAuras } from "@/lib/farm";
 import { handlePlanLimit } from "@/lib/upgradePrompt";
-import { updateAuraVibe, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud } from "@/lib/cloudAura";
+import { updateAuraVibe, updateAuraExtra, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
 import { getPendingAura, clearPendingAura } from "@/lib/pendingAura";
 import { uploadAuraAudio, getAuraPlayback } from "@/lib/audioStorage";
@@ -164,6 +168,8 @@ function AuraPage() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [insight, setInsight] = useState<AuraInsight | null>(null);
   const [insightState, setInsightState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  // Tempo, key and contour re-read from the audio for Auras without an identity.
+  const [reading, setReading] = useState<SongReading | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const metricsRef = useRef<React.MutableRefObject<AudioMetrics> | null>(null);
   const [, force] = useState(0);
@@ -227,16 +233,54 @@ function AuraPage() {
         } else {
           setAudioState((prevState) => (prevState === "ready" ? prevState : "unavailable"));
         }
+        // Read back what was saved with the Aura: its audio identity, the
+        // creator's note and the look of the orb.
+        const extra = (row.extra ?? {}) as {
+          audioIdentity?: unknown;
+          songNote?: string | null;
+          keyConfidence?: number;
+          keyDetected?: boolean | null;
+        };
+        const visual = (row.visual_style ?? {}) as {
+          palette?: string;
+          seed?: number;
+          hasVocals?: boolean;
+          bands?: unknown;
+          tempoBand?: string;
+          density?: string;
+        };
+        const cloudIdentity = isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined;
+        const cloudNote = extra.songNote || undefined;
+        if (t && ((cloudIdentity && !t.audioIdentity) || (cloudNote && cloudNote !== t.songNote))) {
+          setTrack((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  audioIdentity: prev.audioIdentity ?? cloudIdentity,
+                  songNote: cloudNote ?? prev.songNote,
+                }
+              : prev,
+          );
+        }
         if (!t) {
           const shell = {
             id: row.id,
             title: row.track_title,
             artist: row.public_artist_name ?? "Unknown",
             artistHandle: row.public_handle ?? "artist",
-            seed: 0,
+            seed: Number(visual.seed ?? 0),
+            hasVocals: visual.hasVocals !== false,
+            bands: visual.bands ? resolveBands(visual.bands) : undefined,
+            tempoBand: visual.tempoBand,
+            density: visual.density,
+            musicalKey: row.detected_key ?? undefined,
+            keyConfidence: typeof extra.keyConfidence === "number" ? extra.keyConfidence : undefined,
+            keyDetected: extra.keyDetected ?? undefined,
+            audioIdentity: cloudIdentity,
+            songNote: cloudNote,
             createdAt: new Date(row.created_at).getTime(),
             moods: row.mood_tags ?? [],
-            palette: ((row.palette_name as Track["palette"]) ?? "amethyst"),
+            palette: (((visual.palette ?? row.palette_name) as Track["palette"]) ?? "amethyst"),
             auraName: row.aura_name ?? row.track_title,
             energy: Number(row.energy_level ?? 0.6),
             description: row.aura_description ?? "",
@@ -272,9 +316,12 @@ function AuraPage() {
     setPendingId(getPendingAura()?.id ?? null);
   }, [id, user?.id]);
 
-  // Load (or generate) the Song Personality Profile from the cloud row.
+  // Load the saved insight. Uploaded tracks are described only by their own
+  // audio and their creator, so nothing is generated for them here.
+  const trackKnown = track !== undefined;
+  const isUploadTrack = !!track?.hasLocalAudio;
   useEffect(() => {
-    if (!id) return;
+    if (!id || !trackKnown) return;
     let cancelled = false;
     setInsight(null);
     setInsightState("loading");
@@ -289,6 +336,10 @@ function AuraPage() {
         if (row && isAuraInsight(row.insight)) {
           setInsight(row.insight as AuraInsight);
           setInsightState("ready");
+          return;
+        }
+        if (isUploadTrack) {
+          setInsightState("idle");
           return;
         }
         // Row missing insight (or row not in cloud yet) — try to generate.
@@ -307,7 +358,26 @@ function AuraPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, trackKnown, isUploadTrack]);
+
+  // Auras saved before audio identities get their waveform and details by
+  // listening to the audio again. Nothing saved is changed.
+  const needsReading = isUploadTrack && !track?.audioIdentity;
+  const tooLargeToRead = (track?.audioSizeBytes ?? 0) > 40 * 1024 * 1024;
+  useEffect(() => {
+    setReading(null);
+    if (!needsReading || !audioUrl || tooLargeToRead) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void readSongFromUrl(audioUrl, controller.signal).then((r) => {
+        if (!controller.signal.aborted) setReading(r);
+      });
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [needsReading, audioUrl, tooLargeToRead]);
 
   const retryInsight = async () => {
     setInsightState("loading");
@@ -364,9 +434,14 @@ function AuraPage() {
           toast.error("Could not recover the guest audio file. Please re-upload before saving.");
           return;
         }
+        const carried = {
+          ...saved,
+          audioIdentity: t.audioIdentity ?? saved.audioIdentity,
+          songNote: t.songNote ?? saved.songNote,
+        };
         const enriched = uploaded
           ? {
-              ...saved,
+              ...carried,
               audioStoragePath: uploaded.storagePath,
               audioPublicUrl: uploaded.publicUrl,
               audioFileName: uploaded.fileName,
@@ -374,7 +449,7 @@ function AuraPage() {
               audioSizeBytes: uploaded.sizeBytes,
               audioDurationSeconds: uploaded.durationSeconds ?? undefined,
             }
-          : saved;
+          : carried;
         await saveAuraToCloud({
           saved: enriched,
           userId: profile.id,
@@ -462,6 +537,137 @@ function AuraPage() {
     }
     return { colors: gen.colors, name: gen.paletteName };
   };
+
+  const dialogs = (
+    <>
+        <Suspense fallback={null}>
+          {storyOpen && (
+            <StoryPreviewDialog track={track} open={storyOpen} onOpenChange={setStoryOpen} />
+          )}
+          {auraShareOpen && (
+            <AuraShareDialog
+              track={track}
+              insight={
+                // An uploaded track keeps its own Aura name and its creator's words.
+                insight && isUpload
+                  ? { ...insight, auraName: track.auraName, story: track.songNote ?? insight.story }
+                  : insight
+              }
+              shareUrl={url}
+              open={auraShareOpen}
+              onOpenChange={setAuraShareOpen}
+            />
+          )}
+        </Suspense>
+        <AddToAuracleDialog
+          auraId={track.id}
+          open={auracleOpen}
+          onOpenChange={setAuracleOpen}
+        />
+        {track.colors && (
+          <EditPaletteDialog
+            open={paletteOpen}
+            onOpenChange={setPaletteOpen}
+            initialColors={track.colors}
+            generatedColors={track.colors}
+            initialName={track.paletteName}
+            onSave={(next, name) => {
+              updateTrack(track.id, { colors: next, paletteName: name });
+              setTrack({ ...track, colors: next, paletteName: name });
+            }}
+            onShuffle={() => {
+              const gen = generateAura({
+                id: track.id + "-shuffle-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+                title: track.title,
+                artist: track.artist,
+                moods: track.moods,
+                detectedKey: track.detectedKey ?? null,
+                pitchCenter: track.pitchCenter ?? null,
+                energyOverride: track.energy,
+                sourceType: track.sourceType,
+                userColorInfluence: track.userColorInfluence,
+              });
+              return { colors: gen.colors, name: gen.paletteName };
+            }}
+          />
+        )}
+    </>
+  );
+
+  if (isUpload) {
+    const isGuestCreator = !user && pendingId === id;
+    // The creator's own words: their note, or the story they wrote earlier.
+    const note = track.songNote ?? insight?.story ?? "";
+    const saveNote = async (text: string) => {
+      const songNote = text || undefined;
+      updateTrack(track.id, { songNote });
+      setTrack({ ...track, songNote });
+      if (!ownerUserId || ownerUserId !== profile?.id) return;
+      try {
+        await updateAuraExtra(track.id, { songNote: songNote ?? null });
+        toast.success("Note saved");
+      } catch {
+        toast.error("Your note is saved on this device, but not to your account. Try again.");
+      }
+    };
+    return (
+      <UploadedAuraView
+        track={track}
+        audioUrl={audioUrl}
+        audioLoading={audioState === "loading"}
+        reading={reading}
+        reveal={revealActive}
+        isOwner={isOwner}
+        isGuestCreator={isGuestCreator}
+        claiming={claiming}
+        saved={saved}
+        auraStatus={ownerUserId ? auraStatus : null}
+        note={note}
+        canEditNote={isOwner || isGuestCreator}
+        onSaveNote={saveNote}
+        onSave={handleSave}
+        onShare={() => setShareOpen(true)}
+        onShareCard={() => setAuraShareOpen(true)}
+        onShuffle={
+          track.colors
+            ? () => {
+                if (shufflePalette()) toast.success("Palette shuffled");
+              }
+            : undefined
+        }
+        onEditPalette={
+          flags.enableEditPalette && saved && track.colors ? () => setPaletteOpen(true) : undefined
+        }
+        onAddToAuracle={flags.enableAuracle ? () => setAuracleOpen(true) : undefined}
+        onStory={flags.enableStoryExport ? () => setStoryOpen(true) : undefined}
+        onDelete={handleDelete}
+        statusControl={
+          isOwner && auraStatus && ownerUserId === profile?.id ? (
+            <AuraStatusControl auraId={track.id} status={auraStatus} onChange={setAuraStatus} />
+          ) : undefined
+        }
+        social={
+          ownerUserId && auraStatus !== "draft" ? (
+            <AuraSocialBar auraId={track.id} ownerId={ownerUserId} />
+          ) : undefined
+        }
+        dialogs={
+          <>
+            <ShareDialog
+              track={track}
+              url={url}
+              saved={saved}
+              onSave={handleSave}
+              open={shareOpen}
+              onOpenChange={setShareOpen}
+              hideTrigger
+            />
+            {dialogs}
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col relative overflow-hidden">
@@ -767,52 +973,7 @@ function AuraPage() {
         </div>
         )}
 
-        <Suspense fallback={null}>
-          {storyOpen && (
-            <StoryPreviewDialog track={track} open={storyOpen} onOpenChange={setStoryOpen} />
-          )}
-          {auraShareOpen && (
-            <AuraShareDialog
-              track={track}
-              insight={insight}
-              shareUrl={url}
-              open={auraShareOpen}
-              onOpenChange={setAuraShareOpen}
-            />
-          )}
-        </Suspense>
-        <AddToAuracleDialog
-          auraId={track.id}
-          open={auracleOpen}
-          onOpenChange={setAuracleOpen}
-        />
-        {track.colors && (
-          <EditPaletteDialog
-            open={paletteOpen}
-            onOpenChange={setPaletteOpen}
-            initialColors={track.colors}
-            generatedColors={track.colors}
-            initialName={track.paletteName}
-            onSave={(next, name) => {
-              updateTrack(track.id, { colors: next, paletteName: name });
-              setTrack({ ...track, colors: next, paletteName: name });
-            }}
-            onShuffle={() => {
-              const gen = generateAura({
-                id: track.id + "-shuffle-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-                title: track.title,
-                artist: track.artist,
-                moods: track.moods,
-                detectedKey: track.detectedKey ?? null,
-                pitchCenter: track.pitchCenter ?? null,
-                energyOverride: track.energy,
-                sourceType: track.sourceType,
-                userColorInfluence: track.userColorInfluence,
-              });
-              return { colors: gen.colors, name: gen.paletteName };
-            }}
-          />
-        )}
+        {dialogs}
 
         <p className="mt-4 text-[10px] uppercase tracking-[0.28em] text-muted-foreground/80">
           {isUpload

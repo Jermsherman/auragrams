@@ -13,6 +13,7 @@ import {
   Mic,
   CheckCircle2,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import {
   
@@ -25,7 +26,15 @@ import { setSessionAudio } from "@/lib/session";
 import { putGuestAudio } from "@/lib/guestAudioStore";
 import { generateAura, slugify, type PitchCenter, type UserColorInfluence } from "@/lib/aura";
 import { detectKey, detectPitchCenter, type KeyDetection } from "@/lib/keyDetect";
-import { analyzeFile, type AudioFeatures } from "@/lib/audioFeatures";
+import { analyzeBuffer, analyzeFile, type AudioFeatures } from "@/lib/audioFeatures";
+import { decodeOnce } from "@/lib/audioDecode";
+import {
+  assessAudio,
+  buildAudioIdentity,
+  estimateTempo,
+  monoFromBuffer,
+  type AudioIdentity,
+} from "@/lib/audioSignature";
 import { suggestMoods } from "@/lib/moodDetect";
 import { MoodPicker } from "@/components/MoodPicker";
 import { BandCustomizer } from "@/components/BandCustomizer";
@@ -109,9 +118,14 @@ function CreatePage() {
   const [keyDetection, setKeyDetection] = useState<KeyDetection | null>(null);
   const [features, setFeatures] = useState<AudioFeatures | null>(null);
   const [pitchCenter, setPitchCenter] = useState<PitchCenter | null>(null);
+  // Identity read from the sound itself; the Aura is seeded from this, not the file name.
+  const [audioId, setAudioId] = useState<AudioIdentity | null>(null);
+  // A file we refused (silent, unreadable) and why, shown where the track goes.
+  const [rejection, setRejection] = useState<{ name: string; message: string } | null>(null);
   // Guards the one-shot auto mood detection per uploaded file.
   const autoMoodDoneRef = useRef(false);
   const analysisRunRef = useRef(0);
+  const autoTitleRef = useRef<string | null>(null);
   const [colorInfluence, setColorInfluence] = useState<UserColorInfluence>({
     mode: "surprise",
     colors: [],
@@ -140,9 +154,16 @@ function CreatePage() {
     setKeyDetection(null);
     setFeatures(null);
     setPitchCenter(null);
+    setAudioId(null);
     setMoods([]);
     setAnalysisError(null);
     setAnalyzing(false);
+  };
+
+  const reject = (f: File, message: string) => {
+    setAudio(null);
+    resetAudioAnalysis();
+    setRejection({ name: f.name, message });
   };
 
   const runAnalysis = async (f: File) => {
@@ -154,22 +175,45 @@ function CreatePage() {
     setPitchCenter(null);
     setMoods([]);
     setAnalysisError(null);
+    setAudioId(null);
+    setRejection(null);
     setAnalyzing(true);
-    const [keyResult, featureResult, pitchResult] = await Promise.allSettled([
-      detectKey(f),
-      analyzeFile(f),
-      detectPitchCenter(f),
+    // Decode once; every reading below shares the same samples.
+    const buffer = await decodeOnce(f);
+    if (analysisRunRef.current !== runId) return;
+    if (!buffer) {
+      reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      return;
+    }
+    const mono = monoFromBuffer(buffer);
+    const check = assessAudio(mono, buffer.sampleRate);
+    if (!check.ok) {
+      reject(f, check.message);
+      return;
+    }
+    // Let the "analyzing" state paint before the heavier passes.
+    await new Promise((r) => setTimeout(r, 0));
+    try {
+      const tempo = estimateTempo(mono, buffer.sampleRate);
+      setAudioId(buildAudioIdentity(mono, buffer.sampleRate));
+      setFeatures(analyzeBuffer(buffer, { tempo }));
+    } catch (e) {
+      console.error("analysis", e);
+      if (analysisRunRef.current === runId) {
+        reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      }
+      return;
+    }
+    const [keyResult, pitchResult] = await Promise.allSettled([
+      detectKey(f, buffer),
+      detectPitchCenter(f, buffer),
     ]);
     if (analysisRunRef.current !== runId) return;
     if (keyResult.status === "fulfilled" && keyResult.value) {
       setKeyDetection(keyResult.value);
       if (keyResult.value.confidence >= 0.15) toast.success(`Key detected: ${keyResult.value.key}`);
     }
-    if (featureResult.status === "fulfilled" && featureResult.value) setFeatures(featureResult.value);
     if (pitchResult.status === "fulfilled" && pitchResult.value) setPitchCenter(pitchResult.value);
-    if ([keyResult, featureResult, pitchResult].every((result) => result.status === "rejected")) {
-      setAnalysisError("We couldn't read this track. Try another audio file.");
-    }
     setAnalyzing(false);
   };
 
@@ -185,8 +229,14 @@ function CreatePage() {
     }
     setCompressionStatus(null);
     setUploadPct(null);
+    setRejection(null);
     setAudio(f);
-    if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, "").trim());
+    // Prefill the title from the file, and follow along when the file is replaced.
+    if (!title.trim() || title === autoTitleRef.current) {
+      const fromFile = f.name.replace(/\.[^.]+$/, "").trim();
+      autoTitleRef.current = fromFile;
+      setTitle(fromFile);
+    }
     void runAnalysis(f);
   };
 
@@ -230,8 +280,8 @@ function CreatePage() {
       mode === "auracle"
         ? title.trim().length > 0 && auracleFiles.length >= 2
         : mode === "raw"
-          ? !!audio
-          : !!(title.trim() && !!audio)
+          ? !!audio && !!audioId
+          : !!(title.trim() && !!audio && !!audioId)
     );
 
   const detectedKeyStr = keyDetection?.key ?? null;
@@ -248,11 +298,7 @@ function CreatePage() {
       feat = await analyzeFile(audio);
       if (feat) setFeatures(feat);
     }
-    let kd = keyDetection;
-    if (!kd) {
-      kd = await detectKey(audio);
-      if (kd) setKeyDetection(kd);
-    }
+    const kd = keyDetection;
     const sug = suggestMoods({
       features: feat,
       keyDetection: kd,
@@ -270,12 +316,12 @@ function CreatePage() {
   // Auto-run mood detection once analysis lands — never overwrites manual picks.
   useEffect(() => {
     if (autoMoodDoneRef.current) return;
-    if (!audio || !features || !keyDetection) return;
+    if (!audio || !features || analyzing) return;
     if (moods.length > 0) return;
     autoMoodDoneRef.current = true;
     void handleDetectMood();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio, features, keyDetection]);
+  }, [audio, features, keyDetection, analyzing]);
 
 
 
@@ -319,8 +365,12 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence ?? null,
         sourceType,
         userColorInfluence: colorInfluence,
+        // Same seed as the saved Aura, so the preview is the result.
+        signature: audioId?.signature ?? null,
+        bpm: audioId?.bpm ?? null,
+        densityScore: features?.densityScore ?? null,
       }),
-    [title, artist, moods, detectedKeyStr, pitchCenter, features, keyDetection, sourceType, mode, colorInfluence],
+    [title, artist, moods, detectedKeyStr, pitchCenter, features, keyDetection, sourceType, mode, colorInfluence, audioId],
   );
 
   const canDetect = !!audio;
@@ -457,6 +507,7 @@ function CreatePage() {
         return;
       }
 
+      if (!audioId) return;
       const id = makeId();
       const coverDataUrl = cover ? await fileToDataUrl(cover) : undefined;
       const finalTitle = (title.trim() || (mode === "raw" ? "Untitled Raw Aura" : title.trim()));
@@ -471,6 +522,9 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence ?? null,
         sourceType,
         userColorInfluence: colorInfluence,
+        signature: audioId.signature,
+        bpm: audioId.bpm,
+        densityScore: features?.densityScore ?? null,
       });
       const base = {
         id,
@@ -478,7 +532,8 @@ function CreatePage() {
         artist: artist.trim(),
         artistHandle: slugify(artist.trim()) || "artist",
         coverDataUrl,
-        seed: seedFromId(id),
+        // Motion seed comes from the sound, not the storage row.
+        seed: audioId.seed % 360,
         hasVocals,
         bands,
         createdAt: Date.now(),
@@ -489,6 +544,9 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence,
         detectedEnergy: features?.energy,
         ...aura,
+        // A tempo band is only kept when the tempo itself was measured.
+        tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
+        audioIdentity: audioId,
       };
       if (!audio) return;
       const audioUrl = URL.createObjectURL(audio);
@@ -554,7 +612,8 @@ function CreatePage() {
         saveAuraFromTrack(fullTrack as Parameters<typeof saveAuraFromTrack>[0]);
         setPendingAura({ id, createdAt: Date.now() });
       }
-      nav({ to: "/generating", search: { id } });
+      // Analysis already happened on this page, so go straight to the result.
+      nav({ to: "/aura/$id", params: { id }, search: { reveal: "1" as const } });
     } catch (e) {
       console.error(e);
       toast.error("Something went wrong preparing your track.");
@@ -782,9 +841,24 @@ function CreatePage() {
                       type="file"
                       accept="audio/*,.mp3,.wav,.m4a,.ogg"
                       className="hidden"
-                      onChange={(e) => onPick(e.target.files?.[0])}
+                      onChange={(e) => {
+                        onPick(e.target.files?.[0]);
+                        // Allow picking the same file again after a rejection.
+                        e.target.value = "";
+                      }}
                     />
-                    {!audio ? (
+                    {!audio && rejection ? (
+                      <div className="flex flex-col items-center gap-3" role="alert">
+                        <div className="grid place-items-center h-12 w-12 rounded-full glass-strong">
+                          <AlertCircle className="h-5 w-5 text-destructive" />
+                        </div>
+                        <p className="max-w-full truncate text-xs text-muted-foreground">{rejection.name}</p>
+                        <p className="max-w-sm text-sm leading-relaxed text-foreground">{rejection.message}</p>
+                        <span className="inline-flex h-10 items-center gap-2 rounded-full border border-border/70 px-4 text-sm text-foreground">
+                          <UploadCloud className="h-4 w-4" /> Choose another file
+                        </span>
+                      </div>
+                    ) : !audio ? (
                       <div className="flex flex-col items-center gap-3">
                         <div className="grid place-items-center h-12 w-12 rounded-full glass-strong">
                           <UploadCloud className="h-5 w-5 text-foreground/85" />
@@ -836,6 +910,11 @@ function CreatePage() {
                 <StepSection number="1" title="Record your idea" description="Capture the audio that will shape this Raw Aura.">
                   <RawAuraRecorder file={audio} onReady={onRawRecorded} onClear={onRawClear} />
                   {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
+                  {!audio && rejection && (
+                    <p role="alert" className="text-center text-sm text-destructive">
+                      {rejection.message} Record again to continue.
+                    </p>
+                  )}
                 </StepSection>
               )}
 
@@ -905,7 +984,7 @@ function CreatePage() {
                       aura={{
                         id: "create-preview",
                         palette: preview.palette,
-                        seed: seedFromId(title + artist || "create-preview"),
+                        seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
                         colors: preview.colors,
                         moods,
                         energy: features?.energy,
@@ -922,7 +1001,13 @@ function CreatePage() {
                     <div className="text-xs font-medium text-muted-foreground">Aura preview</div>
                     <div className="mt-1 truncate font-display text-base text-foreground">Name unrevealed</div>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {[detectedKeyStr, features ? `${Math.round(features.energy * 100)}% energy` : null, moods.slice(0, 2).join(" · ")]
+                      {[
+                        keyDetection && keyDetection.confidence >= 0.15 ? keyDetection.key : null,
+                        audioId?.bpm != null ? `about ${Math.round(audioId.bpm)} BPM` : null,
+                        // energy is already a 0–100 reading
+                        features ? `${Math.round(features.energy)}% energy` : null,
+                        moods.slice(0, 2).join(" · "),
+                      ]
                         .filter(Boolean)
                         .join(" · ") || "Add a track to reveal its musical character."}
                     </p>
@@ -1086,7 +1171,7 @@ function AnalysisRail({
       <Progress value={analyzing ? 62 : error ? 100 : 100} />
       <p className={`mt-2 flex items-center justify-center gap-2 text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>
         {analyzing ? (
-          <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading key, energy, pitch, and mood…</>
+          <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Listening for tempo, key and character…</>
         ) : error ? (
           error
         ) : (
