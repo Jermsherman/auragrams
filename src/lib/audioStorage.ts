@@ -271,8 +271,42 @@ export async function uploadAuraAudio(opts: {
 import { getAuraPlaybackUrl, type PlaybackResult } from "./auraPlayback.functions";
 
 const playbackCache = new Map<string, { url: string; expiresAt: number }>();
+let playbackCacheScope = "anon";
 
 export type PlaybackError = "missing" | "private" | "unavailable";
+
+function playbackCacheKey(auraId: string): string {
+  return `${playbackCacheScope}:${auraId}`;
+}
+
+/** Drop cached playback URLs after sign-out, account switch, or audience change. */
+export function clearPlaybackCache(auraId?: string) {
+  if (!auraId) {
+    playbackCache.clear();
+    return;
+  }
+  for (const key of playbackCache.keys()) {
+    if (key.endsWith(`:${auraId}`)) playbackCache.delete(key);
+  }
+}
+
+/** Scope the in-memory playback cache to the current account (or signed-out). */
+export function setPlaybackCacheScope(userId: string | null | undefined) {
+  const next = userId || "anon";
+  if (next === playbackCacheScope) return;
+  playbackCache.clear();
+  playbackCacheScope = next;
+}
+
+async function playbackAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
 
 /**
  * Resolve a playable URL for an Aura by id. Returns `{ url }` on success or
@@ -284,20 +318,27 @@ export async function getAuraPlayback(
   opts: { force?: boolean } = {},
 ): Promise<{ url: string } | { error: PlaybackError }> {
   if (!auraId) return { error: "missing" };
+  const cacheKey = playbackCacheKey(auraId);
   if (!opts.force) {
-    const hit = playbackCache.get(auraId);
+    const hit = playbackCache.get(cacheKey);
     if (hit && hit.expiresAt > Date.now()) return { url: hit.url };
+    if (hit) playbackCache.delete(cacheKey);
+  } else {
+    playbackCache.delete(cacheKey);
   }
   try {
-    const res = (await getAuraPlaybackUrl({ data: { auraId } })) as PlaybackResult;
-    if ("url" in res) {
-      playbackCache.set(auraId, {
+    const res = (await getAuraPlaybackUrl({
+      data: { auraId },
+      headers: await playbackAuthHeaders(),
+    })) as PlaybackResult;
+    if (res && "url" in res) {
+      playbackCache.set(cacheKey, {
         url: res.url,
         expiresAt: Date.now() + res.expiresIn * 1000 - CACHE_SAFETY_MS,
       });
       return { url: res.url };
     }
-    playbackCache.delete(auraId);
+    playbackCache.delete(cacheKey);
     return { error: res.error };
   } catch {
     return { error: "unavailable" };
@@ -308,4 +349,15 @@ export async function getAuraPlayback(
 export async function getAuraPlaybackUrlOrNull(auraId: string): Promise<string | null> {
   const res = await getAuraPlayback(auraId);
   return "url" in res ? res.url : null;
+}
+
+/**
+ * Clear a stale/expired playback URL and retry once with fresh authorization.
+ * Callers must not loop this helper.
+ */
+export async function retryExpiredAuraPlayback(
+  auraId: string,
+): Promise<{ url: string } | { error: PlaybackError }> {
+  clearPlaybackCache(auraId);
+  return getAuraPlayback(auraId, { force: true });
 }

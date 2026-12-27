@@ -58,6 +58,8 @@ export type SavedAura = {
   audioMimeType?: string;
   audioSizeBytes?: number;
   audioDurationSeconds?: number;
+  /** Safe uploaded-audio flag derived from source metadata, never from a private path. */
+  hasUploadedAudio?: boolean;
   audioIdentity?: import("./audioSignature").AudioIdentity;
   songNote?: string;
   coreShape?: CoreShape;
@@ -92,6 +94,66 @@ export function isAuraSaved(id: string): boolean {
   return !!read()[id];
 }
 
+export function getSavedAura(id: string): SavedAura | undefined {
+  const row = read()[id];
+  return row ? hydrateSaved(row) : undefined;
+}
+
+type DurableAudioMeta = Pick<
+  SavedAura,
+  | "audioStoragePath"
+  | "audioPublicUrl"
+  | "audioFileName"
+  | "audioMimeType"
+  | "audioSizeBytes"
+  | "audioDurationSeconds"
+>;
+
+function definedAudioMeta(meta: DurableAudioMeta): DurableAudioMeta {
+  const next: DurableAudioMeta = {};
+  if (meta.audioStoragePath) next.audioStoragePath = meta.audioStoragePath;
+  if (meta.audioPublicUrl) next.audioPublicUrl = meta.audioPublicUrl;
+  if (meta.audioFileName) next.audioFileName = meta.audioFileName;
+  if (meta.audioMimeType) next.audioMimeType = meta.audioMimeType;
+  if (typeof meta.audioSizeBytes === "number") next.audioSizeBytes = meta.audioSizeBytes;
+  if (typeof meta.audioDurationSeconds === "number") next.audioDurationSeconds = meta.audioDurationSeconds;
+  return next;
+}
+
+/** Write durable cloud audio metadata onto the local My Auras copy. */
+export function persistDurableAudioLocally(auraId: string, meta: DurableAudioMeta) {
+  const all = read();
+  const existing = all[auraId];
+  if (!existing) return;
+  all[auraId] = { ...existing, ...definedAudioMeta(meta) };
+  write(all);
+}
+
+function preservedAudio(
+  incoming: DurableAudioMeta,
+  existing: SavedAura | undefined,
+  clearAudio: boolean,
+): DurableAudioMeta {
+  if (clearAudio) {
+    return {
+      audioStoragePath: undefined,
+      audioPublicUrl: undefined,
+      audioFileName: undefined,
+      audioMimeType: undefined,
+      audioSizeBytes: undefined,
+      audioDurationSeconds: undefined,
+    };
+  }
+  return {
+    audioStoragePath: incoming.audioStoragePath ?? existing?.audioStoragePath,
+    audioPublicUrl: incoming.audioPublicUrl ?? existing?.audioPublicUrl,
+    audioFileName: incoming.audioFileName ?? existing?.audioFileName,
+    audioMimeType: incoming.audioMimeType ?? existing?.audioMimeType,
+    audioSizeBytes: incoming.audioSizeBytes ?? existing?.audioSizeBytes,
+    audioDurationSeconds: incoming.audioDurationSeconds ?? existing?.audioDurationSeconds,
+  };
+}
+
 export function deleteAura(id: string) {
   const all = read();
   delete all[id];
@@ -102,11 +164,11 @@ export function savedAuraFromTrack(t: Track): SavedAura {
   return saveAuraFromTrackInternal(t, false);
 }
 
-export function saveAuraFromTrack(t: Track): SavedAura {
-  return saveAuraFromTrackInternal(t, true);
+export function saveAuraFromTrack(t: Track, opts: { clearAudio?: boolean } = {}): SavedAura {
+  return saveAuraFromTrackInternal(t, true, opts.clearAudio === true);
 }
 
-function saveAuraFromTrackInternal(t: Track, persist: boolean): SavedAura {
+function saveAuraFromTrackInternal(t: Track, persist: boolean, clearAudio = false): SavedAura {
   const sourceType: SourceType = t.sourceType === "raw_recording"
     ? "raw_recording"
     : t.hasLocalAudio
@@ -152,12 +214,18 @@ function saveAuraFromTrackInternal(t: Track, persist: boolean): SavedAura {
     colorGuided: t.colorGuided,
     visibilityMode: t.visibilityMode,
     influenceSettings: t.influenceSettings,
-    audioStoragePath: t.audioStoragePath,
-    audioPublicUrl: t.audioPublicUrl,
-    audioFileName: t.audioFileName,
-    audioMimeType: t.audioMimeType,
-    audioSizeBytes: t.audioSizeBytes,
-    audioDurationSeconds: t.audioDurationSeconds,
+    ...preservedAudio(
+      {
+        audioStoragePath: t.audioStoragePath,
+        audioPublicUrl: t.audioPublicUrl,
+        audioFileName: t.audioFileName,
+        audioMimeType: t.audioMimeType,
+        audioSizeBytes: t.audioSizeBytes,
+        audioDurationSeconds: t.audioDurationSeconds,
+      },
+      persist ? read()[t.id] : undefined,
+      clearAudio,
+    ),
     audioIdentity: t.audioIdentity,
     songNote: t.songNote,
     coreShape: normalizeCoreShape(t.coreShape),

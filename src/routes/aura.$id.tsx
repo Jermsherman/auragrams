@@ -21,12 +21,12 @@ import { getSessionAudio } from "@/lib/session";
 import { getPersonality, generateAura } from "@/lib/aura";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { ArrowLeft, Bookmark, BookmarkCheck, Trash2, Share2, Sparkles, Layers, Palette, Shuffle } from "lucide-react";
-import { isAuraSaved, saveAuraFromTrack, deleteAura as deleteAuraLocal, getSavedAuras } from "@/lib/farm";
+import { isAuraSaved, saveAuraFromTrack, deleteAura as deleteAuraLocal, getSavedAuras, persistDurableAudioLocally } from "@/lib/farm";
 import { handlePlanLimit } from "@/lib/upgradePrompt";
-import { updateAuraVibe, updateAuraExtra, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud } from "@/lib/cloudAura";
+import { updateAuraVibe, updateAuraExtra, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud, auraHasUploadedAudio, publicSafeAudioStoragePath, shouldRenderUploadedAuraView } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
 import { getPendingAura } from "@/lib/pendingAura";
-import { uploadAuraAudio, getAuraPlayback } from "@/lib/audioStorage";
+import { uploadAuraAudio, getAuraPlayback, retryExpiredAuraPlayback } from "@/lib/audioStorage";
 import { AuraStatusControl, AuraStatusBadge } from "@/components/AuraStatusControl";
 import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
@@ -168,6 +168,7 @@ function AuraPage() {
   const [auraStatus, setAuraStatus] = useState<AuraStatus | null>(null);
   const [audioState, setAudioState] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const playbackRetriedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [saved, setSaved] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -198,6 +199,7 @@ function AuraPage() {
 
   useEffect(() => {
     let cancelled = false;
+    playbackRetriedRef.current = false;
     const t = getTrack(id);
     setTrack(t ?? undefined);
     setSaved(isAuraSaved(id));
@@ -251,6 +253,26 @@ function AuraPage() {
           keyDetected?: boolean | null;
           coreShape?: unknown;
         };
+        const uploaded = auraHasUploadedAudio(row);
+        const ownerPath = publicSafeAudioStoragePath(row, profile?.id);
+        if (t && uploaded && (!t.hasLocalAudio || (ownerPath && !t.audioStoragePath))) {
+          const audioPatch = {
+            hasLocalAudio: true,
+            sourceType: (row.source_type as Track["sourceType"]) ?? t.sourceType ?? "upload",
+            audioFileName: t.audioFileName ?? row.audio_file_name ?? undefined,
+            audioMimeType: t.audioMimeType ?? row.audio_mime_type ?? undefined,
+            audioDurationSeconds: t.audioDurationSeconds ?? row.audio_duration_seconds ?? undefined,
+            ...(ownerPath
+              ? {
+                  audioStoragePath: ownerPath,
+                  audioSizeBytes: t.audioSizeBytes ?? row.audio_size_bytes ?? undefined,
+                }
+              : {}),
+          };
+          updateTrack(id, audioPatch);
+          persistDurableAudioLocally(id, audioPatch);
+          setTrack((prev) => (prev ? { ...prev, ...audioPatch } : prev));
+        }
         const visual = (row.visual_style ?? {}) as {
           palette?: string;
           seed?: number;
@@ -297,14 +319,14 @@ function AuraPage() {
             auraName: row.aura_name ?? row.track_title,
             energy: Number(row.energy_level ?? 0.6),
             description: row.aura_description ?? "",
-            hasLocalAudio: !!row.audio_storage_path,
-            audioPublicUrl: row.audio_public_url ?? undefined,
-            audioStoragePath: row.audio_storage_path ?? undefined,
+            hasLocalAudio: uploaded,
+            audioPublicUrl: undefined,
+            audioStoragePath: ownerPath,
             audioFileName: row.audio_file_name ?? undefined,
             audioMimeType: row.audio_mime_type ?? undefined,
-            audioSizeBytes: row.audio_size_bytes ?? undefined,
+            audioSizeBytes: ownerPath ? (row.audio_size_bytes ?? undefined) : undefined,
             audioDurationSeconds: row.audio_duration_seconds ?? undefined,
-            sourceType: (row.source_type as Track["sourceType"]) ?? "upload",
+            sourceType: (row.source_type as Track["sourceType"]) ?? (uploaded ? "upload" : undefined),
             platformUrl: row.platform_url ?? undefined,
             embedUrl: row.embed_url ?? undefined,
             colors: (row.color_palette as Track["colors"]) ?? undefined,
@@ -323,7 +345,7 @@ function AuraPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, profile?.id]);
 
   // Track which Aura is the guest pending one (for Save CTA / claim flow).
   useEffect(() => {
@@ -333,7 +355,7 @@ function AuraPage() {
   // Load the saved insight. Uploaded tracks are described only by their own
   // audio and their creator, so nothing is generated for them here.
   const trackKnown = track !== undefined;
-  const isUploadTrack = !!track?.hasLocalAudio;
+  const isUploadTrack = shouldRenderUploadedAuraView(track ?? {});
   useEffect(() => {
     if (!id || !trackKnown) return;
     let cancelled = false;
@@ -497,7 +519,7 @@ function AuraPage() {
 
   const url = typeof window !== "undefined" ? window.location.href : "";
   const p = getPersonality(track.palette);
-  const isUpload = !!track.hasLocalAudio;
+  const isUpload = shouldRenderUploadedAuraView(track);
   const platformName = providerLabel(track.provider);
   const isOwner = !!profile?.id && (ownerUserId === null || ownerUserId === profile.id);
 
@@ -659,6 +681,21 @@ function AuraPage() {
         onAddToAuracle={flags.enableAuracle ? () => setAuracleOpen(true) : undefined}
         onStory={flags.enableStoryExport ? () => setStoryOpen(true) : undefined}
         onDelete={handleDelete}
+        onPlaybackError={() => {
+          if (playbackRetriedRef.current) {
+            setAudioState("unavailable");
+            return;
+          }
+          playbackRetriedRef.current = true;
+          void retryExpiredAuraPlayback(id).then((res) => {
+            if ("url" in res) {
+              setAudioUrl(res.url);
+              setAudioState("ready");
+            } else {
+              setAudioState("unavailable");
+            }
+          });
+        }}
         statusControl={
           isOwner && auraStatus && ownerUserId === profile?.id ? (
             <AuraStatusControl auraId={track.id} status={auraStatus} onChange={setAuraStatus} />

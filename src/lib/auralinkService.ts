@@ -14,6 +14,7 @@ import type {
 import { slugify } from "./auralink";
 import {
   assertAuraLinkPublishableContent,
+  auraLinkIdsAfterDraft,
   isAuraLinkPublicEligible,
 } from "./auraLinkEligibility";
 import type { AuraStatus } from "./auraStatus";
@@ -267,6 +268,31 @@ export async function updateAuraLink(
     .maybeSingle();
   if (error) throw error;
   return confirmSavedAuraLink(data as Row | null, "update");
+}
+
+/**
+ * Remove a song from the owner's AuraLinks when it returns to draft so a later
+ * unlisted hop cannot reappear on an already-published artist page.
+ */
+export async function detachAuraFromOwnerAuraLinks(profileId: string, auraId: string): Promise<void> {
+  const pages = await listMyAuraLinks(profileId);
+  for (const page of pages) {
+    if (!page.selectedAuraIds.includes(auraId)) continue;
+    const selectedAuraIds = auraLinkIdsAfterDraft(page.selectedAuraIds, auraId);
+    const featuredAuraId =
+      page.featuredAuraId && selectedAuraIds.includes(page.featuredAuraId)
+        ? page.featuredAuraId
+        : selectedAuraIds[0] ?? null;
+    const { error } = await supabase
+      .from("auralinks")
+      .update({
+        selected_aura_ids: selectedAuraIds,
+        featured_aura_id: featuredAuraId,
+      } as never)
+      .eq("id", page.id)
+      .eq("user_id", profileId);
+    if (error) throw error;
+  }
 }
 
 export async function deleteAuraLink(id: string, profileId: string): Promise<void> {

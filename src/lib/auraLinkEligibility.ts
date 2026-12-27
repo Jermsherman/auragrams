@@ -76,7 +76,10 @@ export function songsThatBecameUnlisted(
 ): string[] {
   const before = new Map(previous.map((song) => [song.id, song.status]));
   const after = new Map(latest.map((song) => [song.id, song.status]));
-  return selectedIds.filter((id) => before.get(id) === "public" && after.get(id) === "unlisted");
+  // Any song that is now unlisted and was not already unlisted needs fresh
+  // approval — including Public → Draft → Unlisted, where the previous
+  // snapshot is draft rather than public.
+  return selectedIds.filter((id) => after.get(id) === "unlisted" && before.get(id) !== "unlisted");
 }
 
 export type AuraLinkContentInput = {
@@ -107,6 +110,22 @@ export function assertAuraLinkPublishableContent(page: AuraLinkContentInput): vo
   if (page.mode === "mixed" && songs === 0 && links === 0) {
     throw new Error("A mixed AuraLink needs at least one eligible song or link.");
   }
+}
+
+/** Songs that remain visible on an already-published AuraLink after a status hop. */
+export function auraLinkSongsAfterStatusChange(
+  selectedIds: string[],
+  songs: AuraLinkSongRef[],
+): string[] {
+  return eligibleAuraLinkIds(selectedIds, songs);
+}
+
+/**
+ * After Public → Draft, drop the song from the published AuraLink selection so
+ * a later Unlisted hop cannot reappear without a fresh add + consent.
+ */
+export function auraLinkIdsAfterDraft(selectedIds: string[], auraId: string): string[] {
+  return selectedIds.filter((id) => id !== auraId);
 }
 
 export function publicAuraLinkSongSet(
