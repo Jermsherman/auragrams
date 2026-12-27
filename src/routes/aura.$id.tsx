@@ -25,12 +25,20 @@ import { isAuraSaved, saveAuraFromTrack, deleteAura as deleteAuraLocal, getSaved
 import { handlePlanLimit } from "@/lib/upgradePrompt";
 import { updateAuraVibe, updateAuraExtra, getPublicAura, deleteAura as deleteAuraCloud, deleteAuraAudio, saveAuraToCloud } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
-import { getPendingAura, clearPendingAura } from "@/lib/pendingAura";
+import { getPendingAura } from "@/lib/pendingAura";
 import { uploadAuraAudio, getAuraPlayback } from "@/lib/audioStorage";
 import { AuraStatusControl, AuraStatusBadge } from "@/components/AuraStatusControl";
 import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
 import { normalizeCoreShape } from "@/lib/coreShape";
+import { persistReturnPath } from "@/lib/authReturnPath";
+import {
+  claimGuestAura,
+  guestClaimReturnPath,
+  persistClaimIntent,
+  shouldAttemptGuestClaim,
+  wasAuraClaimed,
+} from "@/lib/guestClaim";
 
 // Heavy export dialogs (html-to-image) load only when opened.
 const StoryPreviewDialog = lazy(() =>
@@ -402,85 +410,81 @@ function AuraPage() {
     }
   };
 
-  // Claim flow: after sign-in with ?claim=1, push the local guest Aura to cloud.
+  // Claim flow: after sign-in, push the local guest Aura to cloud.
+  // Query `claim=1` is a hint; persisted claim intent survives OAuth,
+  // email verification, onboarding, refresh, and a dropped query string.
   useEffect(() => {
-    if (!claim || !profile?.id || !user?.id) return;
-    const pending = getPendingAura();
-    if (!pending || pending.id !== id) return;
-    const t = getTrack(id);
-    const saved = getSavedAuras().find((a) => a.id === id);
-    if (!t || !saved) return;
+    if (!profile?.id || !user?.id) return;
+    if (!shouldAttemptGuestClaim({ auraId: id, claimQuery: claim, signedIn: true })) {
+      const pending = getPendingAura();
+      if (claim === "1" && !wasAuraClaimed(id) && (!pending || pending.id !== id)) {
+        toast.error("This guest Aura is no longer available to save. Create a new one to continue.");
+        nav({ to: "/aura/$id", params: { id }, search: {}, replace: true });
+      }
+      return;
+    }
+    persistClaimIntent(id);
+    persistReturnPath(guestClaimReturnPath(id));
     let cancelled = false;
     setClaiming(true);
     (async () => {
-      try {
-        // Try to upload audio if a File is still in the session blob,
-        // or recover it from IndexedDB (survives the auth redirect).
-        const session = getSessionAudio(id);
-        let fileToUpload: File | null = session?.file ?? null;
-        if (!fileToUpload) {
-          const guest = await getGuestAudio(id);
-          if (guest) fileToUpload = guest.file;
+      const result = await claimGuestAura({
+        auraId: id,
+        claimQuery: claim ?? "1",
+        signedIn: true,
+        getTrack,
+        getSaved: (auraId) => getSavedAuras().find((a) => a.id === auraId),
+        recoverAudio: async (auraId) => {
+          const session = getSessionAudio(auraId);
+          if (session?.file) return session.file;
+          const guest = await getGuestAudio(auraId);
+          return guest?.file ?? null;
+        },
+        uploadAudio: async (file, track) => {
+          const uploaded = await uploadAuraAudio({
+            authUserId: user.id,
+            auraId: id,
+            file,
+            rawRecording: track.sourceType === "raw_recording",
+          });
+          return uploaded;
+        },
+        saveToCloud: async (saved) => {
+          await saveAuraToCloud({
+            saved,
+            userId: profile.id,
+            visibilityMode: "username",
+            artistProfileId: null,
+            publicArtistName: profile.display_name ?? profile.username ?? null,
+            publicHandle: profile.username ?? null,
+          });
+        },
+        clearAudio: clearGuestAudio,
+      });
+      if (result.status === "claimed") {
+        if (!cancelled) {
+          setPendingId(null);
+          setClaiming(false);
         }
-        let uploaded: Awaited<ReturnType<typeof uploadAuraAudio>> | null = null;
-        if (fileToUpload) {
-          try {
-            uploaded = await uploadAuraAudio({
-              authUserId: user.id,
-              auraId: id,
-              file: fileToUpload,
-              rawRecording: t.sourceType === "raw_recording",
-            });
-          } catch (e) {
-            console.error("claim upload", e);
-            toast.error(e instanceof Error ? e.message : "Could not upload your audio. Please try again.");
-            return;
-          }
-        } else if (t.hasLocalAudio && !saved.audioStoragePath) {
-          toast.error("Could not recover the guest audio file. Please re-upload before saving.");
-          return;
-        }
-        const carried = {
-          ...saved,
-          audioIdentity: t.audioIdentity ?? saved.audioIdentity,
-          songNote: t.songNote ?? saved.songNote,
-        };
-        const enriched = uploaded
-          ? {
-              ...carried,
-              audioStoragePath: uploaded.storagePath,
-              audioPublicUrl: uploaded.publicUrl,
-              audioFileName: uploaded.fileName,
-              audioMimeType: uploaded.mimeType,
-              audioSizeBytes: uploaded.sizeBytes,
-              audioDurationSeconds: uploaded.durationSeconds ?? undefined,
-            }
-          : carried;
-        await saveAuraToCloud({
-          saved: enriched,
-          userId: profile.id,
-          visibilityMode: "username",
-          artistProfileId: null,
-          publicArtistName: profile.display_name ?? profile.username ?? null,
-          publicHandle: profile.username ?? null,
-        });
-        if (cancelled) return;
-        clearPendingAura();
-        await clearGuestAudio(id).catch(() => {});
-        setPendingId(null);
         toast.success("Saved to My Auras. Let's build your AuraLink.");
         nav({ to: "/auralink/create", replace: true });
-      } catch (e) {
-        console.error("claim", e);
-        if (!handlePlanLimit(e)) toast.error("Could not save your Aura. Please try again.");
-      } finally {
-        if (!cancelled) setClaiming(false);
+        return;
+      }
+      if (cancelled) return;
+      setClaiming(false);
+      if (result.status === "failed") {
+        if (!handlePlanLimit(new Error(result.reason))) toast.error(result.reason);
+        return;
+      }
+      if (result.reason === "expired") {
+        toast.error("This guest Aura expired before it could be saved. Create a new one to continue.");
+        nav({ to: "/create", replace: true });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [claim, profile?.id, user?.id, id, nav]);
+  }, [claim, profile?.id, profile?.username, profile?.display_name, user?.id, id, nav]);
 
   if (track === undefined) {
     return (
@@ -903,6 +907,10 @@ function AuraPage() {
             <Link
               to="/auth"
               search={{ mode: "signup", redirect: `/aura/${id}?claim=1` }}
+              onClick={() => {
+                persistClaimIntent(id);
+                persistReturnPath(`/aura/${id}?claim=1`);
+              }}
               className="col-span-2 sm:col-span-3 inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_40px_-10px_oklch(0.7_0.2_310/0.9)]"
             >
               <Bookmark className="h-4 w-4" />

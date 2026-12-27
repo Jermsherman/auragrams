@@ -43,6 +43,8 @@ import type { SongReading } from "@/lib/songContour";
 import { songMoments } from "@/lib/songMoments";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
+import { persistReturnPath } from "@/lib/authReturnPath";
+import { persistClaimIntent } from "@/lib/guestClaim";
 
 const NOTE_MAX = 280;
 const UNNAMED_ARTISTS = new Set(["", "unknown", "anonymous artist"]);
@@ -272,6 +274,10 @@ export function UploadedAuraView({
                 <Link
                   to="/auth"
                   search={{ mode: "signup", redirect: `/aura/${track.id}?claim=1` }}
+                  onClick={() => {
+                    persistClaimIntent(track.id);
+                    persistReturnPath(`/aura/${track.id}?claim=1`);
+                  }}
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground press-depth sm:w-auto"
                 >
                   <Bookmark className="h-4 w-4" />

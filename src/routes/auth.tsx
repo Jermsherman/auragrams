@@ -7,14 +7,40 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { ArrowRight, Mail, Lock } from "lucide-react";
 import { toast } from "sonner";
+import {
+  cancelAuthHop,
+  clearAuthHop,
+  markAuthHop,
+  nextHopAfterSignIn,
+  persistReturnPath,
+  resolveReturnPath,
+  sanitizeReturnPath,
+} from "@/lib/authReturnPath";
+import { navigateReturnPath } from "@/lib/navigateReturnPath";
+import { persistClaimIntent } from "@/lib/guestClaim";
 
 type AuthSearch = { redirect?: string; mode?: "signup" | "signin" };
 
+function claimIdFromRedirect(redirect: string | undefined): string | null {
+  if (!redirect) return null;
+  try {
+    const url = new URL(redirect, "https://auragram.invalid");
+    if (!url.pathname.startsWith("/aura/")) return null;
+    if (url.searchParams.get("claim") !== "1") return null;
+    return url.pathname.slice("/aura/".length) || null;
+  } catch {
+    return null;
+  }
+}
+
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>): AuthSearch => ({
-    redirect: typeof s.redirect === "string" ? s.redirect : undefined,
-    mode: s.mode === "signup" ? "signup" : "signin",
-  }),
+  validateSearch: (s: Record<string, unknown>): AuthSearch => {
+    const redirect = sanitizeReturnPath(s.redirect, "");
+    return {
+      redirect: redirect || undefined,
+      mode: s.mode === "signup" ? "signup" : "signin",
+    };
+  },
   head: () => ({
     meta: [
       { title: "Sign in — Auragram" },
@@ -33,6 +59,14 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const remember = true;
 
+  useEffect(() => {
+    const redirect = resolveReturnPath(search.redirect, "");
+    if (redirect) persistReturnPath(redirect);
+    const claimId = claimIdFromRedirect(redirect || search.redirect);
+    if (claimId) persistClaimIntent(claimId);
+    markAuthHop();
+  }, [search.redirect]);
+
   const after = async () => {
     // Decide where to send the user
     const { data } = await supabase.auth.getUser();
@@ -42,11 +76,16 @@ function AuthPage() {
       .select("username")
       .eq("auth_user_id", data.user.id)
       .maybeSingle();
-    const redirect = search.redirect || "/create";
-    if (!profile?.username) {
-      nav({ to: "/onboarding", search: { redirect } });
+    const hop = nextHopAfterSignIn({
+      hasUsername: !!profile?.username,
+      redirect: search.redirect,
+    });
+    if (hop.kind === "onboarding") {
+      persistReturnPath(hop.redirect);
+      nav({ to: "/onboarding", search: { redirect: hop.redirect } });
     } else {
-      nav({ to: redirect });
+      clearAuthHop();
+      navigateReturnPath(nav, hop.path);
     }
   };
 
@@ -68,6 +107,8 @@ function AuthPage() {
       try {
         localStorage.setItem("auragram_remember_me", "1");
       } catch { /* noop */ }
+      persistReturnPath(resolveReturnPath(search.redirect));
+      markAuthHop();
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin + "/auth",
       });
@@ -92,11 +133,13 @@ function AuthPage() {
       try {
         localStorage.setItem("auragram_remember_me", remember ? "1" : "0");
       } catch { /* noop */ }
+      persistReturnPath(resolveReturnPath(search.redirect));
+      markAuthHop();
       if (tab === "signup") {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: `${window.location.origin}/auth` },
         });
         if (error) throw error;
         toast.success("Account created. Welcome to Auragram.");
@@ -210,7 +253,13 @@ function AuthPage() {
         </div>
 
         <p className="mt-8 text-center text-[11px] text-muted-foreground">
-          <Link to="/" className="hover:text-foreground transition-colors">← Back to home</Link>
+          <Link
+            to="/"
+            className="hover:text-foreground transition-colors"
+            onClick={() => cancelAuthHop()}
+          >
+            ← Back to home
+          </Link>
         </p>
       </main>
       <Footer />
