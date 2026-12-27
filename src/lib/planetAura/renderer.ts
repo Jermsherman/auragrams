@@ -84,7 +84,13 @@ export function createPlanetRenderer(opts: {
   canvas?: HTMLCanvasElement;
 }): PlanetRenderer {
   const canvas = opts.canvas ?? document.createElement("canvas");
+  if (!canvas.getContext("2d")) {
+    throw new Error("Planet canvas is unavailable");
+  }
   const disk = document.createElement("canvas");
+  if (!disk.getContext("2d")) {
+    throw new Error("Planet texture canvas is unavailable");
+  }
   let diskSize = opts.diskSize ?? 256;
   let seed = opts.seed;
   let colors = opts.colors;
@@ -147,11 +153,13 @@ export function createPlanetRenderer(opts: {
     color: string,
     opacity: number,
   ) => {
+    const tint = color.length === 7 ? color : "#ffe7d2";
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, color);
-    grad.addColorStop(0.42, color);
-    grad.addColorStop(1, color + "00");
-    g.globalAlpha = opacity;
+    grad.addColorStop(0, tint);
+    grad.addColorStop(0.22, tint);
+    grad.addColorStop(0.55, tint + "66");
+    grad.addColorStop(1, tint + "00");
+    g.globalAlpha = Math.max(0, Math.min(1, opacity));
     g.fillStyle = grad;
     g.beginPath();
     g.arc(x, y, r, 0, tau);

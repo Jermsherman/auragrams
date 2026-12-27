@@ -40,6 +40,53 @@ describe("planet controls and sample titles", () => {
     expect(screen.getByTestId("look-planet")).toHaveAttribute("aria-checked", "true");
   });
 
+  it("restores the highlighted quick look after Undo", () => {
+    function Harness() {
+      const [settings, setSettings] = useState(DEFAULT_PLANET_SETTINGS);
+      const [lookId, setLookId] = useState<string | null>(null);
+      const [history, setHistory] = useState<{ settings: typeof settings; lookId: string | null }[]>([]);
+      return (
+        <div>
+          <PlanetStyleControls
+            settings={settings}
+            lookId={lookId}
+            onLook={(id, next) => {
+              setHistory((prev) => [...prev, { settings, lookId }]);
+              setLookId(id);
+              setSettings(next);
+            }}
+            onChange={(next) => {
+              setHistory((prev) => [...prev, { settings, lookId }]);
+              setLookId(null);
+              setSettings(next);
+            }}
+          />
+          {history.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const prev = history[history.length - 1];
+                setHistory((stack) => stack.slice(0, -1));
+                if (!prev) return;
+                setSettings(prev.settings);
+                setLookId(prev.lookId);
+              }}
+            >
+              Undo look
+            </button>
+          )}
+        </div>
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByTestId("look-sunset"));
+    fireEvent.click(screen.getByTestId("look-glacier"));
+    expect(screen.getByTestId("look-glacier").className).toMatch(/border-foreground/);
+    fireEvent.click(screen.getByRole("button", { name: "Undo look" }));
+    expect(screen.getByTestId("look-sunset").className).toMatch(/border-foreground/);
+    expect(screen.getByTestId("look-glacier").className).not.toMatch(/border-foreground\/40/);
+  });
+
   it("hides a repeated sample title", () => {
     const [featured] = sampleSavedAuras({});
     expect(featured?.auraName).toBe("Midnight Drive");

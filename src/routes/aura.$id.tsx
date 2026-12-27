@@ -31,7 +31,7 @@ import { AuraStatusControl, AuraStatusBadge } from "@/components/AuraStatusContr
 import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
 import { normalizeCoreShape } from "@/lib/coreShape";
-import { readVisualStyle } from "@/lib/visualStyle";
+import { readArtworkBackup, readVisualStyle } from "@/lib/visualStyle";
 import { persistReturnPath } from "@/lib/authReturnPath";
 import { InfluenceAuraDialog } from "@/components/InfluenceAuraDialog";
 import { parseSongTimestampSeconds, resolveSongTimestamp } from "@/lib/songTimestamp";
@@ -171,6 +171,8 @@ function AuraPage() {
   const { profile, user } = useAuth();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const [claimFailed, setClaimFailed] = useState(false);
+  const [claimAttempt, setClaimAttempt] = useState(0);
   const [track, setTrack] = useState<Track | null | undefined>(undefined);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
   const [auraStatus, setAuraStatus] = useState<AuraStatus | null>(null);
@@ -323,7 +325,7 @@ function AuraPage() {
                   // Keep published Core, moods, palette, and artwork if analysis re-runs.
                   coreShape: prev.coreShape ?? normalizeCoreShape(cloudShape),
                   visualStyle: prev.visualStyle ?? readVisualStyle(visual),
-                  previousArtwork: prev.previousArtwork ?? extra.previousArtwork,
+                  previousArtwork: prev.previousArtwork ?? readArtworkBackup(extra.previousArtwork),
                   moods: prev.moods?.length ? prev.moods : prev.moods,
                   colors: prev.colors ?? prev.colors,
                   palette: prev.palette,
@@ -371,7 +373,7 @@ function AuraPage() {
             visibilityMode: row.visibility_mode,
             coreShape: normalizeCoreShape(visual.coreShape ?? extra.coreShape),
             visualStyle: readVisualStyle(visual),
-            previousArtwork: extra.previousArtwork,
+            previousArtwork: readArtworkBackup(extra.previousArtwork),
             soundMeasurements: extra.soundMeasurements ?? undefined,
           } as Track;
           setTrack(shell);
@@ -500,6 +502,7 @@ function AuraPage() {
     persistReturnPath(guestClaimReturnPath(id));
     let cancelled = false;
     setClaiming(true);
+    setClaimFailed(false);
     (async () => {
       const result = await claimGuestAura({
         auraId: id,
@@ -546,6 +549,7 @@ function AuraPage() {
       if (cancelled) return;
       setClaiming(false);
       if (result.status === "failed") {
+        setClaimFailed(true);
         if (!handlePlanLimit(new Error(result.reason))) toast.error(result.reason);
         return;
       }
@@ -557,7 +561,7 @@ function AuraPage() {
     return () => {
       cancelled = true;
     };
-  }, [claim, profile?.id, profile?.username, profile?.display_name, user?.id, id, nav]);
+  }, [claim, profile?.id, profile?.username, profile?.display_name, user?.id, id, nav, claimAttempt]);
 
   if (track === undefined) {
     return (
@@ -575,9 +579,13 @@ function AuraPage() {
   const isOwner = !!profile?.id && (ownerUserId === null || ownerUserId === profile.id);
 
   const handleSave = () => {
-    saveAuraFromTrack(track);
-    setSaved(true);
-    toast.success("Aura added to My Auras.");
+    try {
+      saveAuraFromTrack(track);
+      setSaved(true);
+      toast.success("Aura added to My Auras.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save this Aura on this device. Free some storage and try again.");
+    }
   };
 
   const handleDelete = async () => {
@@ -723,6 +731,8 @@ function AuraPage() {
         isOwner={isOwner}
         isGuestCreator={isGuestCreator}
         claiming={claiming}
+        claimFailed={claimFailed}
+        onRetryClaim={() => setClaimAttempt((n) => n + 1)}
         saved={saved}
         auraStatus={ownerUserId ? auraStatus : null}
         note={note}
@@ -1015,6 +1025,19 @@ function AuraPage() {
         </div>
 
 
+
+        {claimFailed && (
+          <div className="mt-4 mx-auto max-w-md text-center" role="alert">
+            <p className="text-sm text-foreground">This Aura is still on this device. Saving to your account did not finish.</p>
+            <button
+              type="button"
+              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full border border-border/70 px-4 text-sm"
+              onClick={() => setClaimAttempt((n) => n + 1)}
+            >
+              Retry save
+            </button>
+          </div>
+        )}
 
         {/* Primary action row */}
         <div className="mt-6 w-full max-w-md mx-auto animate-fade-up grid grid-cols-2 gap-2 sm:grid-cols-3">

@@ -9,7 +9,7 @@ import { resolveBands } from "./auraBands";
 import type { Auracle } from "./auracle";
 import { isAudioIdentity } from "./audioSignature";
 import { normalizeCoreShape, readCoreShape } from "./coreShape";
-import { readVisualStyle, visualStylePayload, type ArtworkBackup } from "./visualStyle";
+import { readArtworkBackup, readVisualStyle, visualStylePayload, type ArtworkBackup } from "./visualStyle";
 import { persistableMoodTags } from "./moodGroups";
 
 export type CloudAuraRow = {
@@ -263,7 +263,7 @@ export async function saveAuraToCloud(opts: {
       songNote: saved.songNote ?? null,
       coreShape: normalizeCoreShape(saved.coreShape),
       soundMeasurements: saved.soundMeasurements ?? null,
-      previousArtwork: saved.previousArtwork ?? null,
+      previousArtwork: saved.previousArtwork ? readArtworkBackup(saved.previousArtwork) ?? null : null,
     },
   };
 
@@ -489,7 +489,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     songNote: extra.songNote || undefined,
     coreShape: readCoreShape({ coreShape: visual.coreShape ?? extra.coreShape }),
     visualStyle: readVisualStyle(visual),
-    previousArtwork: extra.previousArtwork ?? undefined,
+    previousArtwork: extra.previousArtwork ? readArtworkBackup(extra.previousArtwork) : undefined,
     soundMeasurements: extra.soundMeasurements ?? undefined,
   };
 }

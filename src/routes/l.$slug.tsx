@@ -148,7 +148,7 @@ function PublicAuraLink() {
             to="/auralink/create"
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-aura-gradient text-primary-foreground h-11 px-5 text-sm font-medium"
           >
-            Build AuraLink
+            Build an AuraLink
           </Link>
         </div>
       </div>

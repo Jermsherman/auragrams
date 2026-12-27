@@ -103,11 +103,19 @@ export function PlanetAura({
   useEffect(() => {
     if (!ready) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      setFailed(true);
+      return;
+    }
     let renderer: PlanetRenderer | null = null;
     let cancelled = false;
     let stop: (() => void) | null = null;
     let ro: ResizeObserver | null = null;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      setFailed(true);
+    };
+    canvas.addEventListener("contextlost", onContextLost);
     hostRef.current?.removeAttribute("data-painted");
     const fallback = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
     if (fallback) fallback.hidden = false;
@@ -117,6 +125,7 @@ export function PlanetAura({
       const startLook = lookRef.current;
       const startColors = startLook.colors ?? tripleRef.current;
       try {
+        if (!canvas.getContext("2d")) throw new Error("Planet canvas is unavailable");
         renderer = createPlanetRenderer({
           seed: seedRef.current,
           colors: startColors,
@@ -186,6 +195,7 @@ export function PlanetAura({
 
       paintOnce = (now: number) => {
         if (!renderer) return;
+        try {
         const next = syncLook();
         if (!fitted) fit();
         if (renderer.canvas !== canvas && (renderer.canvas.width !== canvas.width || renderer.canvas.height !== canvas.height)) {
@@ -207,6 +217,9 @@ export function PlanetAura({
           reducedMotion: reduced,
         });
         blit();
+        } catch {
+          setFailed(true);
+        }
         if (showFrameTime && now - lastReport > 400) {
           lastReport = now;
           setFrameMs(renderer.avgFrameMs);
@@ -222,9 +235,13 @@ export function PlanetAura({
         renderer.canvas.width = canvas.width;
         renderer.canvas.height = canvas.height;
         const paintStatic = () => {
-          renderer?.paintStatic(syncLook());
-          blit();
-          if (renderer) canvas.dataset.frameMs = renderer.lastFrameMs.toFixed(2);
+          try {
+            renderer?.paintStatic(syncLook());
+            blit();
+            if (renderer) canvas.dataset.frameMs = renderer.lastFrameMs.toFixed(2);
+          } catch {
+            setFailed(true);
+          }
         };
         paintStaticRef.current = paintStatic;
         paintStatic();
@@ -240,8 +257,12 @@ export function PlanetAura({
           spinVelRef.current *= 0.92;
         }
         if (poseOnly) {
-          renderer?.paintStatic(syncLook());
-          blit();
+          try {
+            renderer?.paintStatic(syncLook());
+            blit();
+          } catch {
+            setFailed(true);
+          }
           return;
         }
         paintOnce(now);
@@ -261,6 +282,7 @@ export function PlanetAura({
       window.clearTimeout(timer);
       stop?.();
       ro?.disconnect();
+      canvas.removeEventListener("contextlost", onContextLost);
       paintStaticRef.current = null;
     };
   }, [ready, analyser, analyserRef, playing, animate, showFrameTime, staticPose]);
@@ -364,6 +386,8 @@ export function PlanetAura({
           style={fallbackStyle}
           role="img"
           aria-label={label}
+          data-painted="true"
+          data-testid="planet-fallback"
         />
       ) : (
         <div

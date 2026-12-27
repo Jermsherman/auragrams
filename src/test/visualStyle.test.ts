@@ -99,6 +99,19 @@ describe("versioned visual style", () => {
     localStorage.clear();
   });
 
+  it("converts dreamy OKLCH stops when a planet has no saved colors", () => {
+    const lifted = vividPlanetPalette(
+      {
+        primary: "oklch(0.92 0.04 270)",
+        secondary: "oklch(0.84 0.1 285)",
+        accent: "oklch(0.78 0.12 250)",
+      },
+      19,
+    );
+    expect(lifted.join("")).not.toMatch(/NaN/i);
+    expect(lifted.every((c) => /^#[0-9a-f]{6}$/i.test(c))).toBe(true);
+  });
+
   it("lifts the gray neutral palette into a vivid planet triad", () => {
     const lifted = vividPlanetPalette(
       { primary: "#4b5967", secondary: "#3f4b59", accent: "#736e70" },

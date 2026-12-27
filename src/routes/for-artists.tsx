@@ -89,7 +89,7 @@ function ForArtistsPage() {
               to="/auralink/create"
               className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-12 text-sm font-medium glass-strong"
             >
-              <Link2 className="h-4 w-4" /> Build AuraLink
+              <Link2 className="h-4 w-4" /> Build an AuraLink
             </Link>
             <Link
               to="/pricing"

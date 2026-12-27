@@ -77,6 +77,7 @@ import { atLimit } from "@/lib/plans";
 import { MAX_AUDIO_BYTES, formatAudioSize, uploadAuraAudio, validateAudioFile } from "@/lib/audioStorage";
 import { setPendingAura, getPendingAura } from "@/lib/pendingAura";
 import { flags } from "@/lib/featureFlags";
+import { analysisRunIsCurrent, startAnalysisRun } from "@/lib/analysisRun";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 // Link already imported above
@@ -132,7 +133,7 @@ function CreatePage() {
   const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(DEFAULT_PLANET_SETTINGS);
   const [lookChoice, setLookChoice] = useState<"orb" | "planet">("planet");
   const [planetLookId, setPlanetLookId] = useState<string | null>(null);
-  const [planetHistory, setPlanetHistory] = useState<PlanetAuraSettings[]>([]);
+  const [planetHistory, setPlanetHistory] = useState<{ settings: PlanetAuraSettings; lookId: string | null }[]>([]);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -149,6 +150,7 @@ function CreatePage() {
   // Guards the one-shot auto mood detection per uploaded file (legacy picker only).
   const autoMoodDoneRef = useRef(false);
   const analysisRunRef = useRef(0);
+  const submitLockRef = useRef(false);
   const decodedBufferRef = useRef<AudioBuffer | null>(null);
   const autoTitleRef = useRef<string | null>(null);
   const [colorInfluence, setColorInfluence] = useState<UserColorInfluence>({
@@ -174,7 +176,7 @@ function CreatePage() {
   }, []);
 
   const resetAudioAnalysis = (opts: { keepManualMix?: boolean } = {}) => {
-    analysisRunRef.current += 1;
+    analysisRunRef.current = startAnalysisRun(analysisRunRef.current);
     autoMoodDoneRef.current = false;
     decodedBufferRef.current = null;
     setKeyDetection(null);
@@ -201,7 +203,7 @@ function CreatePage() {
   };
 
   const runAnalysis = async (f: File) => {
-    const runId = analysisRunRef.current + 1;
+    const runId = startAnalysisRun(analysisRunRef.current);
     analysisRunRef.current = runId;
     autoMoodDoneRef.current = false;
     decodedBufferRef.current = null;
@@ -216,16 +218,18 @@ function CreatePage() {
     setSaveFailed(false);
     // Decode once; every reading below shares the same samples.
     const buffer = await decodeOnce(f);
-    if (analysisRunRef.current !== runId) return;
+    if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
     decodedBufferRef.current = buffer;
     if (!buffer) {
-      reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      setAnalyzing(false);
+      setAnalysisError("We couldn't read this file. Try an MP3 or WAV export of the track.");
       return;
     }
     const mono = monoFromBuffer(buffer);
     const check = assessAudio(mono, buffer.sampleRate);
     if (!check.ok) {
-      reject(f, check.message);
+      setAnalyzing(false);
+      setAnalysisError(check.message);
       return;
     }
     // Let the "analyzing" state paint before the heavier passes.
@@ -236,15 +240,16 @@ function CreatePage() {
       setFeatures(analyzeBuffer(buffer, { tempo }));
       if (flags.enableShapeAura) {
         const windows = await sampleMoodWindowsAsync(buffer);
-        if (analysisRunRef.current !== runId) return;
+        if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
         const suggestions = suggestMoodCandidates(windows, buffer.duration);
         setMoodCandidates(suggestions);
         setShapeState((prev) => cacheCandidates(prev, suggestions));
       }
     } catch (e) {
       console.error("analysis", e);
-      if (analysisRunRef.current === runId) {
-        reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      if (analysisRunIsCurrent(analysisRunRef.current, runId)) {
+        setAnalyzing(false);
+        setAnalysisError("We couldn't finish reading this track. Try again, or choose another file.");
       }
       return;
     }
@@ -252,7 +257,7 @@ function CreatePage() {
       detectKey(f, buffer),
       detectPitchCenter(f, buffer),
     ]);
-    if (analysisRunRef.current !== runId) return;
+    if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
     if (keyResult.status === "fulfilled" && keyResult.value) {
       setKeyDetection(keyResult.value);
       if (keyResult.value.confidence >= 0.15) toast.success(`Key detected: ${keyResult.value.key}`);
@@ -266,10 +271,20 @@ function CreatePage() {
     const err = validateAudioFile(f);
     if (err) {
       toast.error(err);
+      setRejection({ name: f.name, message: err });
+      return;
+    }
+    if (f.size <= 0) {
+      const message = "This file is empty. Choose another recording.";
+      toast.error(message);
+      setRejection({ name: f.name, message });
       return;
     }
     if (f.size > MAX_AUDIO_BYTES) {
-      toast.info("Large file detected. Auragram will compress it before upload.");
+      const message = "This file is over the 100 MB limit. Export a smaller MP3 or WAV and try again.";
+      toast.error(message);
+      setRejection({ name: f.name, message });
+      return;
     }
     setCompressionStatus(null);
     setUploadPct(null);
@@ -475,7 +490,9 @@ function CreatePage() {
         : "Generate Aura";
 
   const submit = async () => {
-    if (!ready) return;
+    if (!ready || busy || submitLockRef.current) return;
+    submitLockRef.current = true;
+    try {
     // Signed-in accounts at their saved-Aura limit see the upgrade prompt before any work starts.
     if (profile) {
       const latest = (await refreshPlan()) ?? planUsage;
@@ -547,9 +564,7 @@ function CreatePage() {
                   settings: planetSettings,
                 }),
             ...aura,
-            colors: lookChoice === "planet"
-              ? vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors
-              : aura.colors,
+            colors: vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors,
           };
           saveTrack(track);
           const saved = saveAuraFromTrack(track);
@@ -640,9 +655,7 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence,
         detectedEnergy: features?.energy,
         ...aura,
-        colors: lookChoice === "planet"
-          ? vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors
-          : aura.colors,
+        colors: vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors,
         // A tempo band is only kept when the tempo itself was measured.
         tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
         audioIdentity: audioId,
@@ -729,6 +742,9 @@ function CreatePage() {
       toast.error("Something went wrong preparing your track.");
       setBusy(false);
       setSaveFailed(true);
+    }
+    } finally {
+      submitLockRef.current = false;
     }
   };
 
@@ -1008,7 +1024,13 @@ function CreatePage() {
                       </div>
                     )}
                   </label>
-                  {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
+                  {audio && (
+                    <AnalysisRail
+                      analyzing={analyzing}
+                      error={analysisError}
+                      onRetry={analysisError ? () => void runAnalysis(audio) : undefined}
+                    />
+                  )}
                   <p className="text-xs text-muted-foreground text-center mt-3">
                     Larger files compress after you generate.
                   </p>
@@ -1017,7 +1039,13 @@ function CreatePage() {
               ) : (
                 <StepSection number="1" title="Record your idea" description="Capture the audio that will shape this Raw Aura.">
                   <RawAuraRecorder file={audio} onReady={onRawRecorded} onClear={onRawClear} />
-                  {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
+                  {audio && (
+                    <AnalysisRail
+                      analyzing={analyzing}
+                      error={analysisError}
+                      onRetry={analysisError ? () => void runAnalysis(audio) : undefined}
+                    />
+                  )}
                   {!audio && rejection && (
                     <p role="alert" className="text-center text-sm text-destructive">
                       {rejection.message} Record again to continue.
@@ -1098,7 +1126,10 @@ function CreatePage() {
                           seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
                           settings: planetSettings,
                         })
-                      : undefined}
+                      : defaultOrbVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        })}
                     previewExtra={<LookChoice value={lookChoice} onChange={setLookChoice} />}
                   >
                 <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
@@ -1109,12 +1140,12 @@ function CreatePage() {
                     lookId={planetLookId}
                     songColors={vividPlanetPalette(preview.colors, audioId ? audioId.seed % 360 : 0)}
                     onLook={(id, settings) => {
-                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
                       setPlanetLookId(id);
                       setPlanetSettings(settings);
                     }}
                     onChange={(next) => {
-                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
                       setPlanetLookId(null);
                       setPlanetSettings(next);
                     }}
@@ -1127,7 +1158,9 @@ function CreatePage() {
                       onClick={() => {
                         const prev = planetHistory[planetHistory.length - 1];
                         setPlanetHistory((stack) => stack.slice(0, -1));
-                        if (prev) setPlanetSettings(prev);
+                        if (!prev) return;
+                        setPlanetSettings(prev.settings);
+                        setPlanetLookId(prev.lookId);
                       }}
                     >
                       Undo look
@@ -1169,12 +1202,12 @@ function CreatePage() {
                     settings={planetSettings}
                     lookId={planetLookId}
                     onLook={(id, settings) => {
-                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
                       setPlanetLookId(id);
                       setPlanetSettings(settings);
                     }}
                     onChange={(next) => {
-                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
                       setPlanetLookId(null);
                       setPlanetSettings(next);
                     }}
@@ -1186,7 +1219,9 @@ function CreatePage() {
                       onClick={() => {
                         const prev = planetHistory[planetHistory.length - 1];
                         setPlanetHistory((stack) => stack.slice(0, -1));
-                        if (prev) setPlanetSettings(prev);
+                        if (!prev) return;
+                        setPlanetSettings(prev.settings);
+                        setPlanetLookId(prev.lookId);
                       }}
                     >
                       Undo look
@@ -1411,9 +1446,11 @@ function StepSection({
 function AnalysisRail({
   analyzing,
   error,
+  onRetry,
 }: {
   analyzing: boolean;
   error: string | null;
+  onRetry?: () => void;
 }) {
   return (
     <div className="mx-auto mt-4 max-w-md" aria-live="polite">
@@ -1427,6 +1464,15 @@ function AnalysisRail({
           <><CheckCircle2 className="h-3.5 w-3.5 text-primary" /> Track analysis complete</>
         )}
       </p>
+      {error && onRetry && (
+        <button
+          type="button"
+          className="mx-auto mt-2 flex min-h-11 items-center justify-center rounded-full border border-border/70 px-4 text-sm"
+          onClick={onRetry}
+        >
+          Retry analysis
+        </button>
+      )}
     </div>
   );
 }

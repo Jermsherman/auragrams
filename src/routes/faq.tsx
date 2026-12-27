@@ -125,13 +125,13 @@ function FaqPage() {
             to="/create"
             className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-11 text-sm font-medium text-primary-foreground bg-aura-gradient"
           >
-            Create Aura <ArrowRight className="h-4 w-4" />
+            Create an Aura <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
             to="/auralink/create"
             className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-11 text-sm font-medium glass-strong"
           >
-            Build AuraLink
+            Build an AuraLink
           </Link>
         </div>
       </main>

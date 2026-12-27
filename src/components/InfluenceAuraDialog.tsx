@@ -26,6 +26,7 @@ import {
   defaultPlanetVisualStyle,
   planetSettingsFromStyle,
   usesPlanetRenderer,
+  vividPlanetAuraColors,
   vividPlanetPalette,
   type VisualStyle,
 } from "@/lib/visualStyle";
@@ -71,7 +72,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   const [previewNew, setPreviewNew] = useState(usesPlanetRenderer(track.visualStyle, track.coreShape));
   const [lookId, setLookId] = useState<string | null>(null);
   const [history, setHistory] = useState<
-    { coreShape: CoreShape; visualStyle?: VisualStyle; planetSettings: PlanetAuraSettings; previewNew: boolean }[]
+    { coreShape: CoreShape; visualStyle?: VisualStyle; planetSettings: PlanetAuraSettings; previewNew: boolean; lookId: string | null }[]
   >([]);
   const [bands, setBands] = useState<BandsConfig>(resolveBands(track.bands, DEFAULT_BANDS));
   const [hasVocals, setHasVocals] = useState(track.hasVocals !== false);
@@ -143,7 +144,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     auraName: preview.auraName,
     trackTitle: track.title,
     artistName: track.artist,
-    colors: preview.colors,
+    colors: previewPlanet || previewStyle ? vividPlanetAuraColors(preview.colors, track.seed) ?? preview.colors : preview.colors,
     isAnonymous: identity.mode === "anonymous",
     coreShape,
     bands,
@@ -152,7 +153,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   };
 
   const pushHistory = () => {
-    setHistory((prev) => [...prev, { coreShape, visualStyle, planetSettings, previewNew }]);
+    setHistory((prev) => [...prev, { coreShape, visualStyle, planetSettings, previewNew, lookId }]);
   };
 
   const handleCancel = () => {
@@ -175,6 +176,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     setSaveError(null);
     try {
@@ -186,7 +188,10 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         colorGuided: preview.colorGuided,
         auraName: preview.auraName,
         paletteName: preview.paletteName,
-        colors: preview.colors,
+        colors:
+          previewPlanet || previewStyle
+            ? vividPlanetAuraColors(preview.colors, track.seed) ?? preview.colors
+            : preview.colors,
         palette: preview.palette,
         description: preview.description,
         vibeDescription: finalVibe,
@@ -278,6 +283,9 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
       toast.success("Aura updated.");
       onApplied?.(result.track);
       onOpenChange(false);
+    } catch {
+      setSaveError("We couldn't save this Aura. Your edits are still here — try again.");
+      toast.error("Couldn't save Aura. Try again.");
     } finally {
       setSaving(false);
     }
@@ -365,6 +373,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
                     setVisualStyle(prev.visualStyle);
                     setPlanetSettings(prev.planetSettings);
                     setPreviewNew(prev.previewNew);
+                    setLookId(prev.lookId);
                   }}
                 >
                   Undo
@@ -430,12 +439,12 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             </div>
           </div>
 
-          <aside className="order-1 shrink-0 space-y-3 bg-card/95 py-2 text-center md:order-2 md:self-start" data-testid="edit-preview-pin">
+          <aside className="order-1 z-10 shrink-0 space-y-2 overflow-hidden bg-background py-2 text-center md:order-2 md:self-start" data-testid="edit-preview-pin">
             <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
               Live preview
             </div>
             <div className="grid place-items-center">
-              <Aurascope aura={previewAura} size="medium" dimension="min(52vw, 200px)" mode="card" showLabel={false} spinnable />
+              <Aurascope aura={previewAura} size="medium" dimension="min(46vw, 180px)" mode="card" showLabel={false} spinnable />
             </div>
             {coreShape === "sphere" && (
               <LookChoice

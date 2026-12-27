@@ -9,6 +9,7 @@ import { LandingArtistPreview } from "@/components/LandingArtistPreview";
 import { LandingPlanetHero } from "@/components/LandingPlanetHero";
 import { LandingUpload } from "@/components/LandingUpload";
 import { PlanetAura } from "@/components/PlanetAura";
+import { AuraVisualBoundary } from "@/components/AuraVisualBoundary";
 import { ArrowRight } from "lucide-react";
 
 import { FaqPreview } from "@/components/FaqPreview";
@@ -138,15 +139,17 @@ function Index() {
                     className="relative overflow-hidden rounded-3xl glass-hero px-2 py-5 text-center sm:p-6"
                   >
                     <div className="relative grid place-items-center">
-                      <PlanetAura
-                        seed={look.seed}
-                        colors={look.colors}
-                        settings={look.settings}
-                        animate={!reduceMotion}
-                        size="min(28vw, 148px)"
-                        label={`${look.label} look`}
-                        deferUntilVisible
-                      />
+                      <AuraVisualBoundary label={`${look.label} look`}>
+                        <PlanetAura
+                          seed={look.seed}
+                          colors={look.colors}
+                          settings={look.settings}
+                          animate={!reduceMotion}
+                          size="min(28vw, 148px)"
+                          label={`${look.label} look`}
+                          deferUntilVisible
+                        />
+                      </AuraVisualBoundary>
                     </div>
                     <p className="relative mt-3 font-display text-sm sm:text-base">{look.label}</p>
                   </div>

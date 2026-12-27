@@ -1214,7 +1214,7 @@ export function AuraLinkBuilder() {
                     </p>
                     <div className="mt-4 flex justify-center gap-2">
                       <Link to="/create" className="btn-primary">
-                        Create Aura
+                        Create an Aura
                       </Link>
                       <button
                         onClick={() => setMode("streaming_links")}

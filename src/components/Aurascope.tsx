@@ -10,7 +10,9 @@ import type { BandsConfig } from "@/lib/auraBands";
 import { pickAuraEffect, type AuraEffect } from "@/lib/auraEffects";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 import { PlanetAura } from "./PlanetAura";
-import { planetSettingsFromStyle, usesPlanetRenderer, vividPlanetPalette, type VisualStyle } from "@/lib/visualStyle";
+import { planetSettingsFromStyle, usesFloatingOrb, usesPlanetRenderer, vividPlanetAuraColors, vividPlanetPalette, type VisualStyle } from "@/lib/visualStyle";
+import { parseCssColor } from "@/lib/cssColor";
+import { AuraVisualBoundary } from "./AuraVisualBoundary";
 
 export type AurascopeSize = "large" | "medium" | "small" | "mini";
 export type AurascopeMode = "full" | "minimal" | "card" | "story";
@@ -132,7 +134,15 @@ export function aurascopeAuraFromSaved(a: SavedAura): AurascopeAura {
   };
 }
 
-export function Aurascope({
+export function Aurascope(props: Props) {
+  return (
+    <AuraVisualBoundary label={props.aura.auraName ? `Aura of ${props.aura.auraName}` : "Aura"}>
+      <AurascopeView {...props} />
+    </AuraVisualBoundary>
+  );
+}
+
+function AurascopeView({
   aura,
   size = "large",
   mode = "full",
@@ -151,15 +161,15 @@ export function Aurascope({
   const personality = useMemo(() => getPersonality(aura.palette), [aura.palette]);
   const colors: AuraPalette = useMemo(() => {
     if (aura.colors) return aura.colors;
-    const stops = personality.stops;
+    const swatches = personality.swatches;
     return {
-      primary: stops[0],
-      secondary: stops[1],
-      accent: stops[2],
+      primary: parseCssColor(swatches[0]) ?? "#ffc37c",
+      secondary: parseCssColor(swatches[1]) ?? "#fb507d",
+      accent: parseCssColor(swatches[2]) ?? "#7436b9",
       shadow: personality.atmosphere,
-      glow: personality.glow,
-      particle: stops[3],
-      swatches: personality.swatches,
+      glow: parseCssColor(swatches[0]) ?? "#ffc37c",
+      particle: parseCssColor(swatches[1]) ?? "#fb507d",
+      swatches,
     };
   }, [aura.colors, personality]);
 
@@ -313,6 +323,7 @@ function AurascopeLens({
   const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
   const core = normalizeCoreShape(aura.coreShape);
   const planet = usesPlanetRenderer(aura.visualStyle, core);
+  const floatingOrb = usesFloatingOrb(aura.visualStyle, core);
   const [coreYaw, setCoreYaw] = useState(0);
   const [corePulse, setCorePulse] = useState(0);
   const spin = useOrbSpin<HTMLDivElement>(spinnable, {
@@ -334,6 +345,60 @@ function AurascopeLens({
     return () => el.removeEventListener("core-yaw", onYaw);
   }, [spin.targetRef, core]);
   const radius = size === "mini" ? "rounded-[22%]" : size === "small" ? "rounded-[26%]" : "rounded-[28%]";
+
+  if (floatingOrb) {
+    const orbColors = vividPlanetAuraColors(colors, aura.visualStyle?.seed ?? aura.seed ?? 0) ?? colors;
+    return (
+      <div
+        className="relative aspect-square w-full overflow-visible"
+        style={{ width: dimCss, height: dimCss }}
+        aria-label={aura.auraName ? `Aura orb of ${aura.auraName}` : "Aura orb"}
+        data-core-shape={core}
+        data-renderer="orb-v1"
+        data-orb-float="true"
+      >
+        <div
+          ref={spin.targetRef}
+          className={cn(
+            "absolute inset-[6%] rounded-full",
+            spinnable &&
+              "cursor-grab touch-pan-y select-none outline-hidden active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+          {...(spinnable
+            ? {
+                tabIndex: 0,
+                role: "img",
+                "aria-label": "Aura orb. Drag sideways or use the left and right arrow keys to spin it.",
+                "data-testid": "aura-orb-spin",
+              }
+            : {})}
+          {...spin.handlers}
+        >
+          <OrbVisual
+            size="100%"
+            hueShift={aura.seed ?? 0}
+            isPlaying={isPlaying}
+            analyser={audioAnalysisData?.analyser}
+            metricsRef={audioAnalysisData?.metricsRef}
+            palette={aura.palette}
+            profile={aura.profile ? { ...aura.profile, colors: orbColors } : { palette: aura.palette, colors: orbColors } as AuraProfile}
+            particles={!isCompact}
+            hero={hero}
+            hasVocals={aura.hasVocals !== false}
+            bands={aura.bands}
+            effect={effect}
+            quality={size === "large" || hero ? "high" : "low"}
+            animate={animate}
+            className={!animate ? "orb-static" : ""}
+            coreShape={core}
+            coreYaw={coreYaw}
+            corePulse={corePulse}
+            staticCore={size === "mini" || (!animate && size !== "large")}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (planet) {
     const planetSettings = planetSettingsFromStyle(aura.visualStyle);

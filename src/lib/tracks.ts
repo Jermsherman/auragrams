@@ -1,7 +1,7 @@
 import { generateAura, slugify, type PaletteKey, type SourceType, type PitchCenter, type UserColorInfluence } from "./aura";
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
-import { readVisualStyle, type ArtworkBackup, type VisualStyle } from "./visualStyle";
+import { readArtworkBackup, readVisualStyle, type ArtworkBackup, type VisualStyle } from "./visualStyle";
 
 export type Provider =
   | "spotify"
@@ -161,6 +161,14 @@ function readAll(): Record<string, Track> {
   }
 }
 
+function writeAll(all: Record<string, Track>) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    throw new Error("Could not save this Aura on this device. Free some storage and try again.");
+  }
+}
+
 /** Backfill engine fields for older tracks. */
 function hydrate(t: Partial<Track> & { id: string; title: string; artist: string }): Track {
   const moods = persistableMoodTags(t.moods);
@@ -233,14 +241,18 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     soundMeasurements: t.soundMeasurements,
     coreShape: normalizeCoreShape(t.coreShape),
     visualStyle: readVisualStyle(t.visualStyle),
-    previousArtwork: t.previousArtwork,
+    previousArtwork: t.previousArtwork ? readArtworkBackup(t.previousArtwork) : t.previousArtwork,
   };
 }
 
 export function saveTrack(t: Track) {
   const all = readAll();
-  all[t.id] = t;
-  localStorage.setItem(KEY, JSON.stringify(all));
+  all[t.id] = {
+    ...t,
+    visualStyle: t.visualStyle ? readVisualStyle(t.visualStyle) : t.visualStyle,
+    previousArtwork: t.previousArtwork ? readArtworkBackup(t.previousArtwork) : t.previousArtwork,
+  };
+  writeAll(all);
 }
 
 export function getTrack(id: string): Track | null {

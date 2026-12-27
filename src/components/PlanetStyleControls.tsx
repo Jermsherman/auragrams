@@ -75,6 +75,7 @@ function Slider({
   min,
   max,
   step,
+  display,
   onChange,
 }: {
   label: string;
@@ -82,13 +83,14 @@ function Slider({
   min: number;
   max: number;
   step: number;
+  display: string;
   onChange: (value: number) => void;
 }) {
   return (
     <label className="block text-xs text-muted-foreground">
       <span className="flex justify-between gap-3">
         <span>{label}</span>
-        <span className="tabular-nums text-foreground">{value.toFixed(2)}</span>
+        <span className="tabular-nums text-foreground">{display}</span>
       </span>
       <input
         type="range"
@@ -97,10 +99,20 @@ function Slider({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-1 w-full"
+        className="planet-slider mt-2 w-full"
       />
     </label>
   );
+}
+
+function pct(value: number) {
+  return `${Math.round(value * 100)}%`;
+}
+
+function tiltLabel(value: number) {
+  const deg = Math.round((value * 180) / Math.PI);
+  if (deg === 0) return "Level";
+  return deg < 0 ? `${Math.abs(deg)}° left` : `${deg}° right`;
 }
 
 function ColorField({
@@ -119,7 +131,7 @@ function ColorField({
         type="color"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-14 cursor-pointer rounded-lg border border-border/60 bg-transparent"
+        className="planet-color h-11 w-14 cursor-pointer rounded-xl border border-border/60 bg-background p-1"
       />
     </label>
   );
@@ -143,7 +155,7 @@ export function PlanetStyleControls({
       <div>
         <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Quick looks</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          A look changes surface, ring, glow, and motion. The song, seed, and playhead stay the same.
+          A look changes colors, surface, ring, glow, and motion. The song, seed, and playhead stay the same.
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {showOriginal && (
@@ -244,6 +256,7 @@ export function PlanetStyleControls({
             min={PLANET_RANGES.textureScale.min}
             max={PLANET_RANGES.textureScale.max}
             step={0.01}
+            display={pct(settings.textureScale)}
             onChange={(textureScale) => onChange({ ...settings, textureScale })}
           />
           <Slider
@@ -252,6 +265,7 @@ export function PlanetStyleControls({
             min={PLANET_RANGES.contrast.min}
             max={PLANET_RANGES.contrast.max}
             step={0.01}
+            display={pct(settings.contrast)}
             onChange={(contrast) => onChange({ ...settings, contrast })}
           />
           <button
@@ -267,16 +281,16 @@ export function PlanetStyleControls({
             value={settings.ringColor ?? "#ffe7d2"}
             onChange={(ringColor) => onChange({ ...settings, ringColor })}
           />
-          <Slider label="Ring tilt" value={settings.ringTilt} min={PLANET_RANGES.ringTilt.min} max={PLANET_RANGES.ringTilt.max} step={0.01} onChange={(ringTilt) => onChange({ ...settings, ringTilt })} />
-          <Slider label="Ring width" value={settings.ringWidth} min={PLANET_RANGES.ringWidth.min} max={PLANET_RANGES.ringWidth.max} step={0.01} onChange={(ringWidth) => onChange({ ...settings, ringWidth })} />
-          <Slider label="Ring distance" value={settings.ringDistance} min={PLANET_RANGES.ringDistance.min} max={PLANET_RANGES.ringDistance.max} step={0.01} onChange={(ringDistance) => onChange({ ...settings, ringDistance })} />
+          <Slider label="Ring tilt" value={settings.ringTilt} min={PLANET_RANGES.ringTilt.min} max={PLANET_RANGES.ringTilt.max} step={0.01} display={tiltLabel(settings.ringTilt)} onChange={(ringTilt) => onChange({ ...settings, ringTilt })} />
+          <Slider label="Ring width" value={settings.ringWidth} min={PLANET_RANGES.ringWidth.min} max={PLANET_RANGES.ringWidth.max} step={0.01} display={pct(settings.ringWidth)} onChange={(ringWidth) => onChange({ ...settings, ringWidth })} />
+          <Slider label="Ring distance" value={settings.ringDistance} min={PLANET_RANGES.ringDistance.min} max={PLANET_RANGES.ringDistance.max} step={0.01} display={pct(settings.ringDistance)} onChange={(ringDistance) => onChange({ ...settings, ringDistance })} />
           <ColorField
             label="Glow color"
             value={settings.glowColor ?? colors[0]}
             onChange={(glowColor) => onChange({ ...settings, glowColor })}
           />
-          <Slider label="Glow intensity" value={settings.glowIntensity} min={PLANET_RANGES.glowIntensity.min} max={PLANET_RANGES.glowIntensity.max} step={0.01} onChange={(glowIntensity) => onChange({ ...settings, glowIntensity })} />
-          <Slider label="Rotation speed" value={settings.spinSpeed} min={PLANET_RANGES.spinSpeed.min} max={PLANET_RANGES.spinSpeed.max} step={0.01} onChange={(spinSpeed) => onChange({ ...settings, spinSpeed })} />
+          <Slider label="Glow intensity" value={settings.glowIntensity} min={PLANET_RANGES.glowIntensity.min} max={PLANET_RANGES.glowIntensity.max} step={0.01} display={pct(settings.glowIntensity)} onChange={(glowIntensity) => onChange({ ...settings, glowIntensity })} />
+          <Slider label="Rotation speed" value={settings.spinSpeed} min={PLANET_RANGES.spinSpeed.min} max={PLANET_RANGES.spinSpeed.max} step={0.01} display={pct(settings.spinSpeed)} onChange={(spinSpeed) => onChange({ ...settings, spinSpeed })} />
           <div className="flex gap-2">
             <button
               type="button"
@@ -295,7 +309,7 @@ export function PlanetStyleControls({
               Counterclockwise
             </button>
           </div>
-          <Slider label="Planet size" value={settings.planetScale} min={PLANET_RANGES.planetScale.min} max={PLANET_RANGES.planetScale.max} step={0.01} onChange={(planetScale) => onChange({ ...settings, planetScale })} />
+          <Slider label="Planet size" value={settings.planetScale} min={PLANET_RANGES.planetScale.min} max={PLANET_RANGES.planetScale.max} step={0.01} display={pct(settings.planetScale)} onChange={(planetScale) => onChange({ ...settings, planetScale })} />
           <button
             type="button"
             className="text-xs underline-offset-4 hover:underline"

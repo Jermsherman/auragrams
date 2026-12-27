@@ -8,6 +8,7 @@ import {
   type PlanetAuraSettings,
 } from "./planetAura";
 import type { AuraPalette } from "./aura";
+import { parseCssColor } from "./cssColor";
 
 export const PLANET_RENDERER_VERSION = "planet-v1" as const;
 export const ORB_RENDERER_VERSION = "orb-v1" as const;
@@ -145,10 +146,20 @@ export function readVisualStyle(input: unknown): VisualStyle | undefined {
   return {
     version: chosen,
     renderer: chosen,
-    seed: typeof nested.seed === "number" ? nested.seed : undefined,
+    seed: typeof nested.seed === "number" && Number.isFinite(nested.seed) ? nested.seed : undefined,
     palette: typeof nested.palette === "string" ? nested.palette : undefined,
     coreShape: normalizeCoreShape(nested.coreShape),
     ...planetStyleFields(settings),
+  };
+}
+
+/** Keep a revert snapshot only when the stored Core and style are usable. */
+export function readArtworkBackup(input: unknown): ArtworkBackup | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const raw = input as Record<string, unknown>;
+  return {
+    coreShape: normalizeCoreShape(raw.coreShape),
+    visualStyle: readVisualStyle(raw.visualStyle),
   };
 }
 
@@ -169,8 +180,9 @@ export function legacyClientArtwork(input: {
 }
 
 function hexSaturation(hex: string): number {
-  const raw = hex.replace("#", "");
-  if (raw.length < 6) return 0;
+  const parsed = parseCssColor(hex);
+  if (!parsed) return 0;
+  const raw = parsed.slice(1);
   const r = parseInt(raw.slice(0, 2), 16) / 255;
   const g = parseInt(raw.slice(2, 4), 16) / 255;
   const b = parseInt(raw.slice(4, 6), 16) / 255;
@@ -181,8 +193,9 @@ function hexSaturation(hex: string): number {
 }
 
 function boostHex(hex: string, minSat: number): string {
-  const raw = hex.replace("#", "");
-  if (raw.length < 6) return hex;
+  const parsed = parseCssColor(hex);
+  if (!parsed) return "#ffc37c";
+  const raw = parsed.slice(1);
   let r = parseInt(raw.slice(0, 2), 16) / 255;
   let g = parseInt(raw.slice(2, 4), 16) / 255;
   let b = parseInt(raw.slice(4, 6), 16) / 255;
@@ -196,8 +209,15 @@ function boostHex(hex: string, minSat: number): string {
   r = lift(r);
   g = lift(g);
   b = lift(b);
-  const to = (channel: number) => Math.round(channel * 255).toString(16).padStart(2, "0");
+  const to = (channel: number) => Math.round(Math.max(0, Math.min(1, channel)) * 255).toString(16).padStart(2, "0");
   return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+export function usesFloatingOrb(style: VisualStyle | null | undefined, coreShape?: unknown): boolean {
+  const core = normalizeCoreShape(coreShape ?? style?.coreShape);
+  if (core !== "sphere") return false;
+  if (!style) return false;
+  return isOrbVersion(style.version) || isOrbVersion(style.renderer);
 }
 
 /**
@@ -206,16 +226,19 @@ function boostHex(hex: string, minSat: number): string {
  * planet renderer only; legacy orbs keep the saved colors.
  */
 export function vividPlanetPalette(
-  colors: Pick<AuraPalette, "primary" | "secondary" | "accent"> | null | undefined,
+  colors:
+    | (Pick<AuraPalette, "primary" | "secondary" | "accent"> & { swatches?: string[] })
+    | null
+    | undefined,
   seed: number,
 ): [string, string, string] {
-  const primary = colors?.primary ?? "#ffc37c";
-  const secondary = colors?.secondary ?? "#fb507d";
-  const accent = colors?.accent ?? "#7436b9";
+  const fallback = PLANET_LOOKS[Math.abs(seed) % PLANET_LOOKS.length] ?? PLANET_LOOKS[0];
+  const primary = parseCssColor(colors?.primary) ?? parseCssColor(colors?.swatches?.[0]) ?? fallback.colors[0];
+  const secondary = parseCssColor(colors?.secondary) ?? parseCssColor(colors?.swatches?.[1]) ?? fallback.colors[1];
+  const accent = parseCssColor(colors?.accent) ?? parseCssColor(colors?.swatches?.[2]) ?? fallback.colors[2];
   const avg = (hexSaturation(primary) + hexSaturation(secondary) + hexSaturation(accent)) / 3;
-  if (avg < 0.28) {
-    const look = PLANET_LOOKS[Math.abs(seed) % PLANET_LOOKS.length] ?? PLANET_LOOKS[0];
-    return [...look.colors];
+  if (!Number.isFinite(avg) || avg < 0.28) {
+    return [...fallback.colors];
   }
   return [boostHex(primary, 0.42), boostHex(secondary, 0.42), boostHex(accent, 0.42)];
 }

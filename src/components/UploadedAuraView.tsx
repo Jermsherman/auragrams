@@ -72,6 +72,8 @@ type Props = {
   /** A signed-out visitor looking at the Aura they just made on this device. */
   isGuestCreator: boolean;
   claiming: boolean;
+  claimFailed?: boolean;
+  onRetryClaim?: () => void;
   saved: boolean;
   /** Present once the Aura exists in the creator's account. */
   auraStatus: AuraStatus | null;
@@ -105,6 +107,8 @@ export function UploadedAuraView({
   isOwner,
   isGuestCreator,
   claiming,
+  claimFailed = false,
+  onRetryClaim,
   saved,
   auraStatus,
   note,
@@ -347,7 +351,22 @@ export function UploadedAuraView({
                   continue to artist page setup.
                 </p>
               </div>
-            ) : isOwner ? (
+            ) : null}
+
+            {claimFailed && (
+              <div className="mt-4 text-center" role="alert">
+                <p className="text-sm text-foreground">This Aura is still on this device. Saving to your account did not finish.</p>
+                <button
+                  type="button"
+                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full border border-border/70 px-4 text-sm"
+                  onClick={onRetryClaim}
+                >
+                  Retry save
+                </button>
+              </div>
+            )}
+
+            {isGuestCreator ? null : isOwner ? (
               <div className="mt-6">
                 <div className="flex flex-wrap gap-2">
                   {auraStatus && (
