@@ -195,7 +195,7 @@ export function createPlanetRenderer(opts: {
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    const scale = Math.min(w, h) / 920;
+    const scale = Math.min(w, h) / 600;
     ctx.scale(scale, scale);
 
     ctx.globalCompositeOperation = "lighter";
@@ -206,8 +206,8 @@ export function createPlanetRenderer(opts: {
       ctx.globalAlpha = (0.12 + 0.38 * flicker) * (0.4 + detail * 0.45);
       ctx.fillStyle = i % 3 ? "#ffe9e1" : "#d4ccff";
       const rr = 0.7 + detail * 0.9;
-      const x = Math.cos(p * 3 + i) * (230 + (i % 7) * 16);
-      const y = Math.sin(p * 2 + i * 0.7) * (190 + (i % 5) * 14);
+      const x = Math.cos(p * 3 + i) * (214 + (i % 7) * 8);
+      const y = Math.sin(p * 2 + i * 0.7) * (176 + (i % 5) * 8);
       ctx.beginPath();
       ctx.arc(x, y, rr, 0, tau);
       ctx.fill();
@@ -215,25 +215,25 @@ export function createPlanetRenderer(opts: {
 
     const r = 198 + 10 * halo + 8 * input.pulse;
     if (settings.glow === "aurora") {
-      glow(ctx, 0, 0, r * 1.55, rose, 0.34 + inner * 0.2);
-      glow(ctx, -78, -88, 210, gold, 0.42 + detail * 0.16);
-      glow(ctx, 92, 78, 220, violet, 0.4 + halo * 0.18);
+      glow(ctx, 0, 0, r * 1.32, rose, 0.34 + inner * 0.2);
+      glow(ctx, -62, -70, 150, gold, 0.42 + detail * 0.16);
+      glow(ctx, 72, 62, 156, violet, 0.4 + halo * 0.18);
     } else if (settings.glow === "ember") {
-      glow(ctx, 0, 0, r * 1.42, rose, 0.36 + halo * 0.24);
-      glow(ctx, -62, -78, 190, gold, 0.52);
-      glow(ctx, 70, 86, 180, "#ff7a45", 0.3 + inner * 0.16);
+      glow(ctx, 0, 0, r * 1.28, rose, 0.36 + halo * 0.24);
+      glow(ctx, -50, -62, 140, gold, 0.52);
+      glow(ctx, 56, 68, 136, "#ff7a45", 0.3 + inner * 0.16);
     } else {
-      glow(ctx, 0, 0, r * 1.48, rose, 0.38 + inner * 0.2);
-      glow(ctx, -72, -96, 200, gold, 0.54);
-      glow(ctx, 86, 86, 210, violet, 0.42 + detail * 0.2);
+      glow(ctx, 0, 0, r * 1.3, rose, 0.38 + inner * 0.2);
+      glow(ctx, -58, -74, 148, gold, 0.54);
+      glow(ctx, 68, 68, 152, violet, 0.42 + detail * 0.2);
     }
 
     const waveLift = (idx: number) => {
       if (live) {
         const signed = ((drawWave[idx] ?? 0.5) - 0.5) * 2;
-        return clamp(38 + signed * liveNorm * 62 * waveGain, 10, 148);
+        return clamp(22 + signed * liveNorm * 36 * waveGain, 8, 64);
       }
-      return clamp(14 + (drawWave[idx] ?? 0.35) * 86 * waveGain, 10, 148);
+      return clamp(10 + (drawWave[idx] ?? 0.35) * 48 * waveGain, 8, 64);
     };
 
     const drawRing = (front: boolean) => {
@@ -241,8 +241,8 @@ export function createPlanetRenderer(opts: {
       ctx.save();
       ctx.rotate(-0.345 + 0.04 * Math.sin(turn * tau));
       const orbit = settings.ring === "orbit";
-      const rx = orbit ? 278 : 262;
-      const ry = orbit ? 78 : 68;
+      const rx = orbit ? 228 : 220;
+      const ry = orbit ? 64 : 58;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : tau);
       ctx.lineWidth = orbit ? 1.6 : 1;
@@ -252,46 +252,42 @@ export function createPlanetRenderer(opts: {
 
       const n = drawWave.length;
       if (orbit && waveGain > 0.02) {
+        const point = (j: number) => {
+          const idx = ((j % n) + n) % n;
+          const angle = (idx * tau) / n + turn * tau + time * 0.03;
+          const lift = waveLift(idx);
+          return {
+            x: (rx + lift) * Math.cos(angle),
+            y: (ry + lift * 0.4) * Math.sin(angle),
+            front: Math.sin(angle) > 0,
+          };
+        };
         ctx.lineCap = "round";
-        ctx.beginPath();
-        for (let j = 0; j < n; j += 2) {
-          const angle = (j * tau) / n + turn * tau + time * 0.03;
-          const s = Math.sin(angle);
-          if (s > 0 !== front) continue;
-          const lift = waveLift(j);
-          ctx.moveTo(rx * Math.cos(angle), ry * s);
-          ctx.lineTo((rx + lift) * Math.cos(angle), (ry + lift * 0.4) * s);
-        }
-        ctx.strokeStyle = gold;
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
         ctx.lineJoin = "round";
         for (let pass = 0; pass < 2; pass++) {
           ctx.beginPath();
-          let started = false;
-          for (let j = 0; j <= n; j++) {
-            const idx = j % n;
-            const angle = (idx * tau) / n + turn * tau + time * 0.03;
-            const s = Math.sin(angle);
-            if (s > 0 !== front && j !== n) {
-              started = false;
+          let drawing = false;
+          for (let j = 0; j < n; j++) {
+            const prev = point(j - 1);
+            const cur = point(j);
+            const next = point(j + 1);
+            if (cur.front !== front) {
+              drawing = false;
               continue;
             }
-            const lift = waveLift(idx);
-            const x = (rx + lift) * Math.cos(angle);
-            const y = (ry + lift * 0.4) * s;
-            if (!started) {
-              ctx.moveTo(x, y);
-              started = true;
-            } else {
-              ctx.lineTo(x, y);
+            const cx = cur.x;
+            const cy = cur.y;
+            const ex = (cur.x + next.x) / 2;
+            const ey = (cur.y + next.y) / 2;
+            if (!drawing) {
+              ctx.moveTo((prev.x + cur.x) / 2, (prev.y + cur.y) / 2);
+              drawing = true;
             }
+            ctx.quadraticCurveTo(cx, cy, ex, ey);
           }
-          ctx.strokeStyle = pass === 0 ? gold : "#fff8ef";
-          ctx.globalAlpha = pass === 0 ? 0.4 : 0.96;
-          ctx.lineWidth = pass === 0 ? 9 : 3.4;
+          ctx.strokeStyle = pass === 0 ? gold : "#fff6ea";
+          ctx.globalAlpha = pass === 0 ? 0.28 : 0.9;
+          ctx.lineWidth = pass === 0 ? 8 : 2.4;
           ctx.stroke();
         }
       } else if (!orbit) {

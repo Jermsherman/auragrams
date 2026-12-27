@@ -102,7 +102,7 @@ export function LandingUpload() {
           setDrag(false);
           void hand(e.dataTransfer.files?.[0]);
         }}
-        className={`mt-1 flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all glass press-depth ${
+        className={`mt-1 hidden w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all glass press-depth [@media(hover:hover)_and_(pointer:fine)]:flex ${
           drag ? "scale-[1.01] ring-2 ring-primary/70 shadow-[0_0_54px_-20px_var(--aura-pink)]" : "hover:border-foreground/20"
         }`}
       >
@@ -110,9 +110,9 @@ export function LandingUpload() {
           <UploadCloud className="h-4 w-4 text-foreground/85" />
         </span>
         <span className="min-w-0">
-          <span className="block text-sm text-foreground/90">Or drop a track here</span>
+          <span className="block text-sm text-foreground/90">Or drop a song here</span>
           <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
-            Opens the same file picker. Cancel keeps you here.
+            MP3, WAV, or another audio file from this computer.
           </span>
         </span>
       </button>

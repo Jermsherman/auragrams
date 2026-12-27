@@ -19,7 +19,6 @@ import {
   LANDING_HEADLINE,
   LANDING_HEADLINE_ACCENT,
   LANDING_PRIMARY_CTA,
-  LANDING_SIGNIN_CTA,
   LANDING_STEPS,
   LANDING_SUBHEAD,
 } from "@/lib/landingCopy";
@@ -69,10 +68,10 @@ function Index() {
     const updateOrb = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.32), 400)}px`);
-      else if (h <= 600) setHeroOrbSize(`${Math.min(Math.round(w * 0.5), 156)}px`);
-      else if (h <= 860) setHeroOrbSize(`${Math.min(Math.round(w * 0.52), 196)}px`);
-      else setHeroOrbSize(`${Math.min(Math.round(w * 0.56), 220)}px`);
+      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.36), 460)}px`);
+      else if (h <= 600) setHeroOrbSize(`${Math.min(Math.round(w * 0.62), 200)}px`);
+      else if (h <= 860) setHeroOrbSize(`${Math.min(Math.round(w * 0.7), 268)}px`);
+      else setHeroOrbSize(`${Math.min(Math.round(w * 0.74), 300)}px`);
     };
     updateOrb();
     window.addEventListener("resize", updateOrb);
@@ -113,12 +112,6 @@ function Index() {
               </p>
               <div className="mt-4 flex w-full max-w-md flex-col items-center gap-2 lg:items-start">
                 <LandingUpload />
-                <p className="text-sm text-muted-foreground">
-                  Already have an account?{" "}
-                  <Link to="/auth" search={{ mode: "signin" }} className="text-foreground underline-offset-4 hover:underline">
-                    {LANDING_SIGNIN_CTA}
-                  </Link>
-                </p>
               </div>
               <p className="mt-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground/80">
                 {LANDING_FREE_NOTE}

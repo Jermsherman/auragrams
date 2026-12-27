@@ -63,7 +63,7 @@ function SampleArtistPage() {
         Sample artist page · demo audio · not a real artist
       </div>
       <Nav />
-      <main className="mx-auto flex max-w-lg flex-col items-center px-4 py-8">
+      <main className="mx-auto flex max-w-lg flex-col items-center px-4 py-4">
         {auras ? (
           <AuraLinkView
             page={sampleAuraLinkPage()}

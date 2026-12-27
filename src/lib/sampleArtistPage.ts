@@ -17,10 +17,10 @@ export type SampleTrack = {
 };
 
 export const SAMPLE_ARTIST = {
-  name: "Sample Artist",
-  title: "Sample Artist",
+  name: "Night Room",
+  title: "Two songs to try",
   note: "I kept the first take.",
-  description: "A labeled demo of a playable artist page. These recordings are built-in samples, not a real artist catalog.",
+  description: "Press Play when you want to hear a song.",
 };
 
 export const SAMPLE_TRACKS: SampleTrack[] = [
@@ -55,12 +55,15 @@ export function sampleAuraLinkPage(): AuraLinkPage {
     mode: "mixed",
     selectedAuraIds: SAMPLE_TRACKS.map((track) => track.id),
     featuredAuraId: SAMPLE_TRACKS[0]?.id,
-    streamingLinks: [
-      { id: "sample-spotify", platformName: "spotify", label: "Spotify", url: "https://open.spotify.com/", order: 0 },
-    ],
+    streamingLinks: [],
     socialLinks: [],
     customLinks: [],
-    theme: "midnight",
+    theme: {
+      name: "midnight",
+      mode: "preset",
+      preset: "midnight",
+      sectionOrder: ["auras", "profile", "socials", "streaming", "custom"],
+    },
     visibility: "unlisted",
   };
 }
