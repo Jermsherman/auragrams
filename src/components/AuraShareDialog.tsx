@@ -193,7 +193,7 @@ export function AuraShareDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="bg-card/90 backdrop-blur-2xl border-border/60 max-w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden flex flex-col p-5"
+        className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 top-1/2 w-[calc(100vw-1.5rem)] max-w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-x-hidden overflow-y-hidden flex flex-col p-5"
         data-testid="aura-share-dialog"
       >
         <DialogHeader className="shrink-0">

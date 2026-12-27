@@ -218,7 +218,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         else onOpenChange(true);
       }}
     >
-      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 max-w-2xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 w-[calc(100vw-1.5rem)] max-w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 max-h-[90vh] overflow-x-hidden overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl tracking-tight">
             <span className="text-aura-gradient">Edit Aura details</span>
