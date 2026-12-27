@@ -17,6 +17,9 @@ import { MoodPicker } from "@/components/MoodPicker";
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import { generateAura, type UserColorInfluence } from "@/lib/aura";
+import { generateAuraInputFromTrack } from "@/lib/auraInputs";
+import { persistableMoodTags } from "@/lib/moodGroups";
+import { flags } from "@/lib/featureFlags";
 import { updateTrack, type Track } from "@/lib/tracks";
 import { isAuraSaved, saveAuraFromTrack } from "@/lib/farm";
 import { saveAuraToCloud } from "@/lib/cloudAura";
@@ -72,18 +75,14 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
 
   const preview = useMemo(
     () =>
-      generateAura({
-        id: track.id + "-preview",
-        title: track.title,
-        artist: track.artist,
-        moods,
-        detectedKey: track.detectedKey ?? null,
-        pitchCenter: track.pitchCenter ?? null,
-        energyOverride: track.energy,
-        sourceType: track.sourceType,
-        userColorInfluence: influence,
-        vibeSeed: vibeNote,
-      }),
+      generateAura(
+        generateAuraInputFromTrack(track, {
+          previewId: track.id + "-preview",
+          moods,
+          userColorInfluence: influence,
+          vibeSeed: vibeNote,
+        }),
+      ),
     [track, moods, influence, vibeNote],
   );
 
@@ -104,8 +103,9 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setSaving(true);
     try {
       const finalVibe = preview.vibeDescription;
+      const savedMoods = persistableMoodTags(moods);
       const patch: Partial<Track> = {
-        moods,
+        moods: savedMoods,
         userColorInfluence: influence,
         colorGuided: preview.colorGuided,
         auraName: preview.auraName,
@@ -119,7 +119,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         tempoBand: preview.tempoBand,
         visibilityMode: identity.mode,
         influenceSettings: {
-          moodTags: moods,
+          moodTags: savedMoods,
           userColorInfluence: influence,
           vibeNote: vibeNote.trim(),
           visibilityMode: identity.mode,
@@ -181,7 +181,14 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
                 value={moods}
                 onChange={setMoods}
                 glowColor={preview.colors?.glow}
+                grouped={flags.enableShapeAura}
+                swapAtMax={flags.enableShapeAura}
               />
+              {flags.enableShapeAura && !track.hasLocalAudio && !track.audioPublicUrl && (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Source audio isn’t available here, so you can still edit words without a new analysis.
+                </p>
+              )}
             </div>
 
             <div>
@@ -267,7 +274,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || moods.length === 0}
+            disabled={saving}
             className="inline-flex items-center justify-center gap-2 rounded-full h-10 px-5 text-sm font-medium text-primary-foreground bg-aura-gradient disabled:opacity-50"
           >
             {saving ? (

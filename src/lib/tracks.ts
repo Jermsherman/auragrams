@@ -1,4 +1,5 @@
 import { generateAura, slugify, type PaletteKey, type SourceType, type PitchCenter, type UserColorInfluence } from "./aura";
+import { persistableMoodTags } from "./moodGroups";
 
 export type Provider =
   | "spotify"
@@ -97,6 +98,10 @@ export type Track = {
   audioIdentity?: import("./audioSignature").AudioIdentity;
   /** A short note written by the creator. */
   songNote?: string;
+  /** Measured spectral fullness 0..1, when analysis captured it. */
+  densityScore?: number;
+  /** Band measurements kept locally for empty-mood derivation. Not a public payload field. */
+  soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number };
 };
 
 export type ArtistProfile = {
@@ -149,16 +154,22 @@ function readAll(): Record<string, Track> {
 
 /** Backfill engine fields for older tracks. */
 function hydrate(t: Partial<Track> & { id: string; title: string; artist: string }): Track {
-  const moods = t.moods ?? [];
+  const moods = persistableMoodTags(t.moods);
   // Always run the engine so v3 fields (colors, vibe, etc) are present.
   const identity = t.audioIdentity;
   const gen = generateAura({
     id: t.id, title: t.title, artist: t.artist, moods,
     detectedKey: t.detectedKey ?? null,
+    pitchCenter: t.pitchCenter ?? null,
+    energyOverride: t.detectedEnergy ?? null,
+    sourceType: t.sourceType,
+    userColorInfluence: t.userColorInfluence ?? null,
+    densityScore: t.densityScore ?? null,
+    sound: t.soundMeasurements ?? null,
     // Audio-identified tracks are never backfilled with invented readings.
     ...(identity
       ? { signature: identity.signature, bpm: identity.bpm, keyConfidence: t.keyConfidence ?? null }
-      : {}),
+      : { keyConfidence: t.keyConfidence ?? null }),
   });
   return {
     id: t.id,
@@ -209,6 +220,8 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     uploadStatus: t.uploadStatus,
     audioIdentity: identity,
     songNote: t.songNote,
+    densityScore: t.densityScore,
+    soundMeasurements: t.soundMeasurements,
   };
 }
 

@@ -91,6 +91,248 @@ export function fft(re: Float32Array, im: Float32Array) {
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+/** Multi-window sampling for Shape an Aura. Independent of the legacy mid-track FFT. */
+export const MOOD_WINDOW_SEC = 6;
+export const MOOD_WINDOW_MAX = 12;
+export const MOOD_WINDOW_SILENCE_RMS = 0.006;
+
+export type MoodWindowSample = {
+  startSec: number;
+  endSec: number;
+  rms: number;
+  bass: number;
+  lowMid: number;
+  mid: number;
+  treble: number;
+  high: number;
+  envelopeVariation: number;
+  attackRate: number;
+  attackSpacingMean: number;
+  attackSpacingCv: number;
+  attackCount: number;
+  peakAttack: number;
+  silent: boolean;
+};
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function windowStarts(durationSec: number): number[] {
+  const win = Math.min(MOOD_WINDOW_SEC, Math.max(0, durationSec));
+  if (durationSec <= 0 || win <= 0) return [];
+  if (durationSec <= MOOD_WINDOW_SEC + 1e-6) return [0];
+  const n = MOOD_WINDOW_MAX;
+  const span = durationSec - win;
+  const starts: number[] = [];
+  for (let i = 0; i < n; i++) starts.push((i * span) / (n - 1));
+  return starts;
+}
+
+function spectrumBands(
+  mono: Float32Array,
+  sampleRate: number,
+  start: number,
+  end: number,
+): { bass: number; lowMid: number; mid: number; treble: number; high: number } {
+  const N = 4096;
+  const spec = new Float32Array(N / 2);
+  let used = 0;
+  const hop = Math.max(N, Math.floor((end - start) / 4) || N);
+  for (let off = start; off + N <= end; off += hop) {
+    const re = new Float32Array(N);
+    const im = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const han = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
+      re[i] = (mono[off + i] ?? 0) * han;
+    }
+    let p = 0;
+    for (let i = 0; i < N; i += 16) p += re[i] * re[i];
+    if (p < 1e-8) continue;
+    fft(re, im);
+    for (let k = 0; k < N / 2; k++) spec[k] += Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+    used++;
+  }
+  if (used === 0 && end - start >= 64) {
+    const len = Math.min(N, end - start);
+    const re = new Float32Array(N);
+    const im = new Float32Array(N);
+    for (let i = 0; i < len; i++) {
+      const han = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, len - 1));
+      re[i] = (mono[start + i] ?? 0) * han;
+    }
+    fft(re, im);
+    for (let k = 0; k < N / 2; k++) spec[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+    used = 1;
+  }
+  if (used === 0) return { bass: 0.25, lowMid: 0.25, mid: 0.25, treble: 0.25, high: 0.12 };
+  for (let k = 0; k < spec.length; k++) spec[k] /= used;
+  const binHz = sampleRate / N;
+  let bassE = 0, lowMidE = 0, midE = 0, trebleE = 0, highE = 0;
+  for (let k = 1; k < spec.length; k++) {
+    const f = k * binHz;
+    const e = spec[k];
+    if (f < 250) bassE += e;
+    if (f >= 250 && f < 800) lowMidE += e;
+    if (f >= 250 && f < 2500) midE += e;
+    if (f >= 2500) trebleE += e;
+    if (f >= 4000) highE += e;
+  }
+  const sum = bassE + midE + trebleE || 1;
+  const lowSum = bassE + lowMidE + trebleE || 1;
+  return {
+    bass: bassE / sum,
+    lowMid: lowMidE / lowSum,
+    mid: midE / sum,
+    treble: trebleE / sum,
+    high: highE / sum,
+  };
+}
+
+function envelopeStats(
+  mono: Float32Array,
+  sampleRate: number,
+  start: number,
+  end: number,
+): {
+  rms: number;
+  envelopeVariation: number;
+  attackRate: number;
+  attackSpacingMean: number;
+  attackSpacingCv: number;
+  attackCount: number;
+  peakAttack: number;
+} {
+  const hop = Math.max(64, Math.floor(sampleRate * 0.02));
+  const frames = Math.max(1, Math.floor((end - start) / hop));
+  const env = new Float32Array(frames);
+  let sumSq = 0;
+  let samples = 0;
+  for (let h = 0; h < frames; h++) {
+    let s = 0;
+    const base = start + h * hop;
+    const n = Math.min(hop, end - base);
+    for (let i = 0; i < n; i++) {
+      const v = mono[base + i] ?? 0;
+      s += v * v;
+      sumSq += v * v;
+      samples++;
+    }
+    env[h] = Math.sqrt(s / Math.max(1, n));
+  }
+  const rms = Math.sqrt(sumSq / Math.max(1, samples));
+  let mean = 0;
+  let envMax = 1e-6;
+  for (let i = 0; i < frames; i++) {
+    mean += env[i];
+    if (env[i] > envMax) envMax = env[i];
+  }
+  mean /= frames;
+  let varSum = 0;
+  for (let i = 0; i < frames; i++) {
+    const d = env[i] - mean;
+    varSum += d * d;
+  }
+  const envelopeVariation = mean > 1e-6 ? Math.sqrt(varSum / frames) / mean : 0;
+
+  const noise = Math.max(MOOD_WINDOW_SILENCE_RMS, mean * 0.35);
+  const onsets: number[] = [];
+  let peakAttack = 0;
+  for (let i = 1; i < frames; i++) {
+    const rise = env[i] - env[i - 1];
+    if (rise > peakAttack) peakAttack = rise;
+    const sharp = env[i] > env[i - 1] * 1.45 && env[i] > noise * 1.8 && rise > envMax * 0.12;
+    if (sharp) {
+      const t = (start + i * hop) / sampleRate;
+      if (onsets.length === 0 || t - onsets[onsets.length - 1] >= 0.08) onsets.push(t);
+    }
+  }
+  const durationSec = Math.max(0.001, (end - start) / sampleRate);
+  const attackCount = onsets.length;
+  const attackRate = attackCount / durationSec;
+  const spacings: number[] = [];
+  for (let i = 1; i < onsets.length; i++) spacings.push(onsets[i] - onsets[i - 1]);
+  let attackSpacingMean = 0;
+  let attackSpacingCv = 1;
+  if (spacings.length > 0) {
+    attackSpacingMean = spacings.reduce((a, b) => a + b, 0) / spacings.length;
+    if (spacings.length >= 2 && attackSpacingMean > 1e-4) {
+      let sVar = 0;
+      for (const g of spacings) {
+        const d = g - attackSpacingMean;
+        sVar += d * d;
+      }
+      attackSpacingCv = Math.sqrt(sVar / spacings.length) / attackSpacingMean;
+    } else {
+      attackSpacingCv = spacings.length === 1 ? 0.5 : 1;
+    }
+  }
+  return {
+    rms,
+    envelopeVariation,
+    attackRate,
+    attackSpacingMean,
+    attackSpacingCv,
+    attackCount,
+    peakAttack: envMax > 0 ? peakAttack / envMax : 0,
+  };
+}
+
+export function analyzeMoodWindow(
+  mono: Float32Array,
+  sampleRate: number,
+  startSec: number,
+  endSec: number,
+): MoodWindowSample {
+  const start = Math.max(0, Math.floor(startSec * sampleRate));
+  const end = Math.min(mono.length, Math.ceil(endSec * sampleRate));
+  const env = envelopeStats(mono, sampleRate, start, end);
+  const bands = spectrumBands(mono, sampleRate, start, end);
+  const silent = env.rms < MOOD_WINDOW_SILENCE_RMS;
+  return {
+    startSec: start / sampleRate,
+    endSec: end / sampleRate,
+    ...bands,
+    ...env,
+    silent,
+  };
+}
+
+/** Up to 12 evenly spaced windows, skipping silence. Works on decoded mono samples. */
+export function sampleMoodWindowsFromMono(mono: Float32Array, sampleRate: number): MoodWindowSample[] {
+  const durationSec = mono.length / sampleRate;
+  const win = Math.min(MOOD_WINDOW_SEC, durationSec);
+  const out: MoodWindowSample[] = [];
+  for (const start of windowStarts(durationSec)) {
+    const sample = analyzeMoodWindow(mono, sampleRate, start, start + win);
+    if (!sample.silent) out.push(sample);
+  }
+  return out;
+}
+
+export async function sampleMoodWindowsFromMonoAsync(
+  mono: Float32Array,
+  sampleRate: number,
+): Promise<MoodWindowSample[]> {
+  const durationSec = mono.length / sampleRate;
+  const win = Math.min(MOOD_WINDOW_SEC, durationSec);
+  const out: MoodWindowSample[] = [];
+  for (const start of windowStarts(durationSec)) {
+    const sample = analyzeMoodWindow(mono, sampleRate, start, start + win);
+    if (!sample.silent) out.push(sample);
+    await yieldToUi();
+  }
+  return out;
+}
+
+export function sampleMoodWindows(audio: AudioBuffer): MoodWindowSample[] {
+  return sampleMoodWindowsFromMono(toMono(audio), audio.sampleRate);
+}
+
+export async function sampleMoodWindowsAsync(audio: AudioBuffer): Promise<MoodWindowSample[]> {
+  return sampleMoodWindowsFromMonoAsync(toMono(audio), audio.sampleRate);
+}
+
 export async function analyzeFile(file: File, preDecoded?: AudioBuffer | null): Promise<AudioFeatures | null> {
   const audio = preDecoded ?? (await decode(file));
   if (!audio) return null;

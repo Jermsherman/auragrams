@@ -8,6 +8,7 @@ import type { SavedAura } from "./farm";
 import { resolveBands } from "./auraBands";
 import type { Auracle } from "./auracle";
 import { isAudioIdentity } from "./audioSignature";
+import { persistableMoodTags } from "./moodGroups";
 
 export type CloudAuraRow = {
   id: string;
@@ -116,7 +117,7 @@ export async function saveAuraToCloud(opts: {
     platform_name: saved.platformName ?? null,
     platform_url: saved.platformUrl ?? null,
     embed_url: saved.embedUrl ?? null,
-    mood_tags: saved.moodTags ?? [],
+    mood_tags: persistableMoodTags(saved.moodTags),
     detected_key: saved.musicalKey ?? null,
     pitch_center: saved.pitchCenter ? `${saved.pitchCenter.note} · ${Math.round(saved.pitchCenter.hz)}Hz` : null,
     energy_level: saved.energyLevel ?? null,
