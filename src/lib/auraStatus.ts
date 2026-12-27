@@ -28,7 +28,29 @@ export function isAuraStatus(v: unknown): v is AuraStatus {
   return v === "draft" || v === "unlisted" || v === "public";
 }
 
-export async function updateAuraStatus(auraId: string, status: AuraStatus): Promise<void> {
-  const { error } = await supabase.from("auras").update({ status }).eq("id", auraId);
+export type ConfirmedAuraStatus = { id: string; status: AuraStatus };
+
+export function confirmAuraStatusUpdate(
+  auraId: string,
+  expected: AuraStatus,
+  row: { id?: unknown; status?: unknown } | null | undefined,
+): ConfirmedAuraStatus {
+  if (!row || row.id !== auraId || row.status !== expected || !isAuraStatus(row.status)) {
+    throw new Error("Visibility update did not confirm the saved audience.");
+  }
+  return { id: auraId, status: expected };
+}
+
+export async function updateAuraStatus(
+  auraId: string,
+  status: AuraStatus,
+): Promise<ConfirmedAuraStatus> {
+  const { data, error } = await supabase
+    .from("auras")
+    .update({ status })
+    .eq("id", auraId)
+    .select("id,status")
+    .maybeSingle();
   if (error) throw error;
+  return confirmAuraStatusUpdate(auraId, status, data);
 }

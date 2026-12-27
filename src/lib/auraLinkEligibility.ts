@@ -48,6 +48,76 @@ export function featuredEligibleAuraId(
   return eligibleIds[0];
 }
 
+export function unlistedConsentKey(songId: string, destination: string): string {
+  return `${songId}::${destination}`;
+}
+
+export function hasUnlistedConsent(
+  songId: string,
+  destination: string,
+  consents: Iterable<string>,
+): boolean {
+  const set = consents instanceof Set ? consents : new Set(consents);
+  return set.has(unlistedConsentKey(songId, destination));
+}
+
+export function missingUnlistedConsents(
+  unlistedIds: string[],
+  destination: string,
+  consents: Iterable<string>,
+): string[] {
+  return unlistedIds.filter((id) => !hasUnlistedConsent(id, destination, consents));
+}
+
+export function songsThatBecameUnlisted(
+  selectedIds: string[],
+  previous: AuraLinkSongRef[],
+  latest: AuraLinkSongRef[],
+): string[] {
+  const before = new Map(previous.map((song) => [song.id, song.status]));
+  const after = new Map(latest.map((song) => [song.id, song.status]));
+  return selectedIds.filter((id) => before.get(id) === "public" && after.get(id) === "unlisted");
+}
+
+export type AuraLinkContentInput = {
+  mode: AuraLinkMode;
+  selectedAuraIds: string[];
+  streamingLinks?: unknown[];
+  socialLinks?: unknown[];
+  customLinks?: unknown[];
+};
+
+export function auraLinkLinkCount(page: AuraLinkContentInput): number {
+  return (
+    (page.streamingLinks?.length ?? 0) +
+    (page.socialLinks?.length ?? 0) +
+    (page.customLinks?.length ?? 0)
+  );
+}
+
+export function assertAuraLinkPublishableContent(page: AuraLinkContentInput): void {
+  const songs = page.selectedAuraIds.length;
+  const links = auraLinkLinkCount(page);
+  if (page.mode === "auras" && songs === 0) {
+    throw new Error("A public AuraLink needs at least one unlisted or public song.");
+  }
+  if (page.mode === "streaming_links" && links === 0) {
+    throw new Error("A links-only AuraLink needs at least one link.");
+  }
+  if (page.mode === "mixed" && songs === 0 && links === 0) {
+    throw new Error("A mixed AuraLink needs at least one eligible song or link.");
+  }
+}
+
+export function publicAuraLinkSongSet(
+  selectedIds: string[],
+  songs: AuraLinkSongRef[],
+  featuredAuraId?: string,
+): { ids: string[]; featuredId: string | undefined } {
+  const ids = eligibleAuraLinkIds(selectedIds, songs);
+  return { ids, featuredId: featuredEligibleAuraId(featuredAuraId, ids) };
+}
+
 export type AuraLinkPublishInput = {
   mode: AuraLinkMode;
   title: string;
@@ -56,6 +126,8 @@ export type AuraLinkPublishInput = {
   totalLinks: number;
   uploadingCover?: boolean;
   unlistedAcknowledged?: boolean;
+  destination?: string;
+  unlistedConsents?: Iterable<string>;
 };
 
 export type AuraLinkPublishState = {
@@ -75,7 +147,14 @@ export function auraLinkPublishState(input: AuraLinkPublishInput): AuraLinkPubli
   const hasEligibleMusic = eligibleIds.length > 0;
   const hasLinks = input.totalLinks > 0;
   const titleOk = input.title.trim().length > 1;
-  const needsUnlistedAck = unlistedIds.length > 0 && input.unlistedAcknowledged !== true;
+  const destination = input.destination ?? "new";
+  const missingConsents =
+    input.unlistedConsents !== undefined
+      ? missingUnlistedConsents(unlistedIds, destination, input.unlistedConsents)
+      : unlistedIds.length > 0 && input.unlistedAcknowledged !== true
+        ? unlistedIds
+        : [];
+  const needsUnlistedAck = missingConsents.length > 0;
 
   let contentOk = false;
   if (input.mode === "auras") contentOk = hasEligibleMusic;

@@ -8,6 +8,7 @@ import mark from "@/assets/auragram-mark.png";
 import type { AuraPalette, PaletteKey } from "@/lib/aura";
 import { PALETTES } from "@/lib/aura";
 import type { AuraInsight } from "@/lib/auraInsight";
+import { isFanShareableStatus } from "@/lib/auraShare";
 
 export type ShareVariant = "story" | "square";
 
@@ -22,6 +23,7 @@ type Props = {
   story?: string | null;
   insight?: AuraInsight | null;
   shareUrl?: string | null;
+  auraStatus?: import("@/lib/auraStatus").AuraStatus | null;
 };
 
 function trimStory(s: string, max: number): string {
@@ -30,7 +32,7 @@ function trimStory(s: string, max: number): string {
 }
 
 export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShareCard(
-  { variant, auraName, trackTitle, artist, palette, colors, traits, story, shareUrl },
+  { variant, auraName, trackTitle, artist, palette, colors, traits, story, shareUrl, auraStatus },
   ref,
 ) {
   const p = PALETTES[palette];
@@ -216,7 +218,9 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
             fontWeight: 500,
           }}
         >
-          {shareUrl ? shareUrl.replace(/^https?:\/\//, "") : "auragram · discover your song's aura"}
+          {shareUrl && isFanShareableStatus(auraStatus)
+            ? shareUrl.replace(/^https?:\/\//, "")
+            : "auragram · discover your song's aura"}
         </div>
       </div>
 

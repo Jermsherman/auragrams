@@ -67,16 +67,35 @@ export function AddToAuraLinkDialog({
       toast.info("Aura already in this AuraLink.");
       return;
     }
+    if (isUnlisted) {
+      setPendingPage(p);
+      return;
+    }
+    await commitAdd(p);
+  };
+
+  const commitAdd = async (p: AuraLinkPage) => {
+    if (!profile?.id) {
+      toast.error("You need to sign in to do that.");
+      return;
+    }
+    if (isDraft) {
+      toast.error("Draft songs stay private and cannot be added to a public AuraLink.");
+      return;
+    }
     if (isUnlisted && pendingPage?.id !== p.id) {
       setPendingPage(p);
       return;
     }
     setBusy(true);
     try {
-      await updateAuraLink(p.id, profile.id, {
+      const saved = await updateAuraLink(p.id, profile.id, {
         selectedAuraIds: [...p.selectedAuraIds, aura.id],
         mode: p.mode === "streaming_links" ? "mixed" : p.mode,
       });
+      if (!saved) {
+        throw new Error("AuraLink update did not save.");
+      }
       toast.success(`Added to ${p.title}`);
       onOpenChange(false);
     } catch (e) {
@@ -138,7 +157,7 @@ export function AddToAuraLinkDialog({
                       type="button"
                       disabled={busy}
                       data-testid="confirm-unlisted-add"
-                      onClick={() => addToPage(pendingPage)}
+                      onClick={() => commitAdd(pendingPage)}
                       className="flex-1 h-9 rounded-full bg-aura-gradient text-xs font-medium text-primary-foreground disabled:opacity-60"
                     >
                       Add anyway

@@ -1,6 +1,6 @@
-// Fan-facing song URLs are only safe once an Aura is unlisted or public.
-// Drafts stay private: owners can export artwork, but never copy or print a
-// song link that fans cannot open.
+// Fan-facing song URLs are only safe once an Aura is confirmed unlisted or public.
+// Unknown, missing, or draft status is unshareable: owners can export artwork,
+// but never copy or print a song link that fans cannot open.
 
 import type { AuraStatus } from "./auraStatus";
 
@@ -10,16 +10,13 @@ export function isFanShareableStatus(status: AuraStatus | null | undefined): boo
 
 /**
  * Whether the current viewer may see or copy the song URL.
- * Owners stay private until status is known to be unlisted or public.
- * Visitors only reach this UI for Auras the loader already treated as shareable.
+ * Only a confirmed public or unlisted status is shareable.
  */
 export function canExposeFanSongUrl(opts: {
   status?: AuraStatus | null;
   isOwner?: boolean;
 }): boolean {
-  if (isFanShareableStatus(opts.status)) return true;
-  if (opts.status === "draft") return false;
-  return !opts.isOwner;
+  return isFanShareableStatus(opts.status);
 }
 
 export function fanSongShareUrl(

@@ -141,7 +141,7 @@ function PublicAuraLink() {
         await navigator.share({ title: page.title, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast.success("AuraLink copied.");
+        toast.success("Artist page link copied.");
       }
       trackPageEvent(page.id, "share");
     } catch {
@@ -154,10 +154,10 @@ function PublicAuraLink() {
       {mounted && (
         <button
           onClick={share}
-          aria-label="Share AuraLink"
+          aria-label="Share artist page"
           className="fixed top-4 right-4 z-30 inline-flex items-center gap-2 rounded-full glass px-4 h-10 text-xs"
         >
-          <Share2 className="h-4 w-4" /> Share
+          <Share2 className="h-4 w-4" /> Share artist page
         </button>
       )}
       <AuraLinkView

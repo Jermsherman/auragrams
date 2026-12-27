@@ -2,6 +2,8 @@
 import "./setup";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { updateAuraLink } from "@/lib/auralinkService";
 import type { ReactNode } from "react";
 import { AddToAuraLinkDialog } from "@/components/AddToAuraLinkDialog";
 
@@ -26,7 +28,7 @@ vi.mock("@/lib/auralinkService", () => ({
       mode: "mixed",
     },
   ]),
-  updateAuraLink: vi.fn(),
+  updateAuraLink: vi.fn().mockResolvedValue({ id: "page-1", title: "Public page" }),
 }));
 
 describe("AddToAuraLinkDialog eligibility", () => {
@@ -53,5 +55,22 @@ describe("AddToAuraLinkDialog eligibility", () => {
     expect(warning.textContent).toMatch(/unlisted/i);
     expect(warning.textContent).toMatch(/public AuraLink/i);
     await screen.findByText("Public page");
+  });
+
+  it("does not save an unlisted song when the page row is tapped twice", async () => {
+    render(
+      <AddToAuraLinkDialog
+        aura={{ id: "unlisted-1", status: "unlisted" }}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    const row = await screen.findByText("Public page");
+    await userEvent.click(row);
+    await userEvent.click(row);
+    expect(updateAuraLink).not.toHaveBeenCalled();
+    expect(screen.getByTestId("confirm-unlisted-add")).toBeTruthy();
+    await userEvent.click(screen.getByTestId("confirm-unlisted-add"));
+    expect(updateAuraLink).toHaveBeenCalled();
   });
 });

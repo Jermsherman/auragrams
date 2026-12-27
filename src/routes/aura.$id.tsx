@@ -560,7 +560,8 @@ function AuraPage() {
                     }
                   : insight
               }
-              shareUrl={auraStatus === "draft" ? null : url}
+              shareUrl={url}
+              auraStatus={auraStatus}
               open={auraShareOpen}
               onOpenChange={setAuraShareOpen}
             />

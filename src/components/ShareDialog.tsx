@@ -69,19 +69,20 @@ export function ShareDialog({
   const [confirmPublic, setConfirmPublic] = useState(false);
   const [savingAudience, setSavingAudience] = useState(false);
   const [audienceError, setAudienceError] = useState<string | null>(null);
+  const [pendingAudience, setPendingAudience] = useState<"unlisted" | "public" | null>(null);
 
   const exposeFanUrl = canExposeFanSongUrl({ status: auraStatus, isOwner });
-  const isDraft = auraStatus === "draft" || (isOwner && !exposeFanUrl);
+  const isPrivate = !exposeFanUrl;
 
   const copy = async () => {
     if (!exposeFanUrl) {
-      toast.error("This draft has no fan link yet. Choose an audience first.");
+      toast.error("This song has no fan link yet. Choose an audience first.");
       return;
     }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success("AuraLink copied.");
+      toast.success("Song link copied.");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       toast.error("Could not copy");
@@ -90,7 +91,7 @@ export function ShareDialog({
 
   const native = async () => {
     if (!exposeFanUrl) {
-      toast.error("This draft has no fan link yet. Choose an audience first.");
+      toast.error("This song has no fan link yet. Choose an audience first.");
       return;
     }
     try {
@@ -111,16 +112,22 @@ export function ShareDialog({
     setAudienceOpen(false);
     setConfirmPublic(false);
     setAudienceError(null);
+    setPendingAudience(null);
   };
 
   const saveAudience = async (next: "unlisted" | "public") => {
     setSavingAudience(true);
     setAudienceError(null);
+    setPendingAudience(next);
     try {
-      await updateAuraStatus(track.id, next);
-      onStatusChange?.(next);
+      const saved = await updateAuraStatus(track.id, next);
+      if (saved.id !== track.id || saved.status !== next) {
+        throw new Error("Visibility update did not confirm the saved audience.");
+      }
+      onStatusChange?.(saved.status);
       setAudienceOpen(false);
       setConfirmPublic(false);
+      setPendingAudience(null);
       toast.success(
         next === "public"
           ? "This Aura is now public. You can copy the song link."
@@ -148,26 +155,26 @@ export function ShareDialog({
         {!hideTrigger && (
           <DialogTrigger asChild>
             <button
-              aria-label="Share AuraLink"
+              aria-label="Copy song link"
               className="inline-flex items-center gap-2 rounded-full glass px-4 h-10 text-sm hover:bg-foreground/10 transition-colors"
             >
               <Share2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Share AuraLink</span>
+              <span className="hidden sm:inline">Copy song link</span>
               <span className="sm:hidden">Share</span>
             </button>
           </DialogTrigger>
         )}
         <DialogContent
-          className="bg-card/85 backdrop-blur-2xl border-border/60 max-w-[calc(100vw-1.5rem)] sm:max-w-sm overflow-hidden"
-          data-testid={isDraft ? "draft-share-dialog" : "published-share-dialog"}
+          className="bg-card/85 backdrop-blur-2xl border-border/60 max-w-[calc(100vw-1.5rem)] sm:max-w-sm max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden flex flex-col"
+          data-testid={isPrivate ? "draft-share-dialog" : "published-share-dialog"}
         >
-          <DialogHeader className="min-w-0">
+          <DialogHeader className="min-w-0 shrink-0">
             <DialogTitle className="font-display text-xl sm:text-2xl truncate">
-              {isDraft ? "Share this Aura" : "Share AuraLink"}
+              {isPrivate ? "Share this Aura" : "Copy song link"}
             </DialogTitle>
-            <DialogDescription className={isDraft ? "" : "truncate"}>
-              {isDraft
-                ? "This draft is private. Fans cannot open a song link yet."
+            <DialogDescription className={isPrivate ? "" : "truncate"}>
+              {isPrivate
+                ? "This song is private until its audience is confirmed. Fans cannot open a song link yet."
                 : track.hasLocalAudio
                   ? "Uploaded Audio"
                   : track.provider
@@ -176,7 +183,7 @@ export function ShareDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2.5 pt-2 min-w-0">
+          <div className="space-y-2.5 pt-2 min-w-0 overflow-y-auto" data-testid="share-dialog-body">
             {exposeFanUrl ? (
               <div
                 className="flex items-center gap-2 rounded-2xl border border-border/70 bg-background/40 p-2 pl-3 min-w-0"
@@ -185,18 +192,18 @@ export function ShareDialog({
                 <span className="flex-1 min-w-0 truncate text-xs sm:text-sm text-muted-foreground">{url}</span>
                 <button
                   onClick={copy}
-                  aria-label="Copy AuraLink"
+                  aria-label="Copy song link"
                   className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-aura-gradient px-3 h-9 text-xs font-medium text-primary-foreground"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
+                  <span className="hidden sm:inline">{copied ? "Copied" : "Copy song link"}</span>
                 </button>
               </div>
             ) : (
               <div className="space-y-2.5" data-testid="draft-share-private">
                 <div className="rounded-2xl border border-border/70 bg-background/40 px-3 py-3 text-sm text-muted-foreground">
                   <p className="inline-flex items-center gap-2 text-foreground">
-                    <Lock className="h-4 w-4" /> Private draft
+                    <Lock className="h-4 w-4" /> {auraStatus === "draft" ? "Private draft" : "Audience not confirmed"}
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed">
                     There is no fan song URL to copy. Choose who can see this Aura, or export
@@ -272,9 +279,22 @@ export function ShareDialog({
                       </div>
                     )}
                     {audienceError && (
-                      <p className="text-xs text-destructive" data-testid="audience-save-error" role="alert">
-                        {audienceError}
-                      </p>
+                      <div className="space-y-2">
+                        <p className="text-xs text-destructive" data-testid="audience-save-error" role="alert">
+                          {audienceError}
+                        </p>
+                        {pendingAudience && (
+                          <button
+                            type="button"
+                            data-testid="retry-audience"
+                            disabled={savingAudience}
+                            onClick={() => saveAudience(pendingAudience)}
+                            className="w-full h-10 rounded-full border border-border/60 text-xs"
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
                     )}
                     <button
                       type="button"
@@ -364,9 +384,10 @@ export function ShareDialog({
             {canShare && exposeFanUrl && (
               <button
                 onClick={native}
+                data-testid="native-share-song"
                 className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-border/70 bg-background/40 h-11 text-sm hover:bg-foreground/5 transition-colors"
               >
-                <Share2 className="h-4 w-4" /> Share via device
+                <Share2 className="h-4 w-4" /> Share song link
               </button>
             )}
 
@@ -427,7 +448,7 @@ export function ShareDialog({
                 onClick={() => setOpen(false)}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl border border-border/60 bg-background/30 h-11 text-xs hover:bg-foreground/5 transition-colors"
               >
-                <Link2 className="h-3.5 w-3.5" /> Build new AuraLink
+                <Link2 className="h-3.5 w-3.5" /> Build artist page
               </Link>
             </div>
           </div>

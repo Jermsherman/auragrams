@@ -72,6 +72,9 @@ import {
   eligibleAuraLinkIds,
   featuredEligibleAuraId,
   isAuraLinkPublicEligible,
+  publicAuraLinkSongSet,
+  songsThatBecameUnlisted,
+  unlistedConsentKey,
   UNLISTED_AURALINK_WARNING,
 } from "@/lib/auraLinkEligibility";
 
@@ -195,8 +198,9 @@ export function AuraLinkBuilder() {
   const [customLinks, setCustomLinks] = useState<AuraLinkCustomLink[]>([]);
   const [selectedAuraIds, setSelectedAuraIds] = useState<string[]>([]);
   const [featuredAuraId, setFeaturedAuraId] = useState<string | undefined>(undefined);
-  const [unlistedAcknowledged, setUnlistedAcknowledged] = useState(false);
+  const [unlistedConsents, setUnlistedConsents] = useState<string[]>([]);
   const [pendingUnlistedId, setPendingUnlistedId] = useState<string | null>(null);
+  const consentDestination = editingId ?? "new";
 
   /** Four representative colors for an Aura (saved palette, else mood defaults). */
   const auraSwatches = (a: SavedAura): string[] => {
@@ -257,7 +261,7 @@ export function AuraLinkBuilder() {
     setCustomLinks([]);
     setSelectedAuraIds([]);
     setFeaturedAuraId(undefined);
-    setUnlistedAcknowledged(false);
+    setUnlistedConsents([]);
     setPendingUnlistedId(null);
     setSeoTitle("");
     setSeoDescription("");
@@ -314,7 +318,7 @@ export function AuraLinkBuilder() {
     setCustomLinks(p.customLinks ?? []);
     setSelectedAuraIds(p.selectedAuraIds ?? []);
     setFeaturedAuraId(p.featuredAuraId);
-    setUnlistedAcknowledged(false);
+    setUnlistedConsents([]);
     setPendingUnlistedId(null);
     setSeoTitle(p.seoTitle ?? "");
     setSeoDescription(p.seoDescription ?? "");
@@ -462,10 +466,21 @@ export function AuraLinkBuilder() {
     );
   };
 
+  const confirmUnlistedSelection = (id: string) => {
+    const song = auras.find((a) => a.id === id);
+    if (song?.status !== "unlisted") return;
+    setPendingUnlistedId(null);
+    setSelectedAuraIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setUnlistedConsents((prev) => {
+      const key = unlistedConsentKey(id, consentDestination);
+      return prev.includes(key) ? prev : [...prev, key];
+    });
+  };
+
   const toggleAura = (id: string) => {
     const song = auras.find((a) => a.id === id);
     const selecting = !selectedAuraIds.includes(id);
-    if (selecting && song?.status === "unlisted" && pendingUnlistedId !== id) {
+    if (selecting && song?.status === "unlisted") {
       setPendingUnlistedId(id);
       return;
     }
@@ -473,7 +488,11 @@ export function AuraLinkBuilder() {
     setSelectedAuraIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
-    if (selecting && song?.status === "unlisted") setUnlistedAcknowledged(false);
+    if (!selecting) {
+      setUnlistedConsents((prev) =>
+        prev.filter((key) => key !== unlistedConsentKey(id, consentDestination)),
+      );
+    }
     setFeaturedAuraId((cur) => {
       if (cur === id) return undefined;
       // If we just selected the only Aura, feature it.
@@ -536,7 +555,8 @@ export function AuraLinkBuilder() {
     songs: auras,
     totalLinks,
     uploadingCover,
-    unlistedAcknowledged,
+    destination: consentDestination,
+    unlistedConsents,
   });
   const canPublish = publishState.canPublish;
 
@@ -565,6 +585,37 @@ export function AuraLinkBuilder() {
     }
     setPublishing(true);
     try {
+      const latestRows = await listMyAuras(profile.id);
+      const latestSongs = latestRows.map(mapAuraRowToSaved);
+      const becameUnlisted = songsThatBecameUnlisted(selectedAuraIds, auras, latestSongs);
+      if (becameUnlisted.length > 0) {
+        setAuras(latestSongs);
+        setUnlistedConsents((prev) =>
+          prev.filter(
+            (key) => !becameUnlisted.some((id) => key === unlistedConsentKey(id, consentDestination)),
+          ),
+        );
+        toast.error(
+          "A song became unlisted after preview. Review the refreshed preview and approve the wider exposure before saving.",
+        );
+        return;
+      }
+      setAuras(latestSongs);
+      const latestState = auraLinkPublishState({
+        mode,
+        title,
+        selectedIds: selectedAuraIds,
+        songs: latestSongs,
+        totalLinks,
+        uploadingCover,
+        destination: consentDestination,
+        unlistedConsents,
+      });
+      if (!latestState.canPublish) {
+        toast.error(latestState.blockedReason ?? "Could not save AuraLink. Please try again.");
+        return;
+      }
+      const latestPreview = publicAuraLinkSongSet(selectedAuraIds, latestSongs, featuredAuraId);
       const finalSlug = isEdit
         ? computedSlug
         : await ensureUniqueSlug(computedSlug);
@@ -580,8 +631,8 @@ export function AuraLinkBuilder() {
         description: description.trim() || undefined,
         profileImageUrl: profileImageUrl || undefined,
         mode,
-        selectedAuraIds: publishState.eligibleIds,
-        featuredAuraId: featuredEligibleAuraId(featuredAuraId, publishState.eligibleIds),
+        selectedAuraIds: latestPreview.ids,
+        featuredAuraId: latestPreview.featuredId,
         streamingLinks: streamingLinks.map((l, i) => ({ ...l, order: i })),
         socialLinks: socialLinks.map((l, i) => ({ ...l, order: i })),
         customLinks: customLinks.map((l, i) => ({ ...l, order: i })),
@@ -592,10 +643,11 @@ export function AuraLinkBuilder() {
         socialPreviewImage: socialPreviewImage || undefined,
         hideBadge: canHideBadge && hideBadge,
       };
-      if (isEdit) {
-        await updateAuraLink(id, profile.id, page);
-      } else {
-        await saveAuraLink(profile.id, page);
+      const saved = isEdit
+        ? await updateAuraLink(id, profile.id, page)
+        : await saveAuraLink(profile.id, page);
+      if (!saved) {
+        throw new Error("AuraLink save did not complete.");
       }
       await refreshSaved();
       void refreshPlan();
@@ -627,7 +679,7 @@ export function AuraLinkBuilder() {
   const onCopySaved = async (s: string) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/l/${s}`);
-      toast.success("Link copied");
+      toast.success("Artist page link copied");
     } catch {
       toast.error("Could not copy");
     }
@@ -1185,7 +1237,7 @@ export function AuraLinkBuilder() {
                           <button
                             type="button"
                             data-testid="confirm-unlisted-select"
-                            onClick={() => toggleAura(pendingUnlistedId)}
+                            onClick={() => confirmUnlistedSelection(pendingUnlistedId)}
                             className="h-9 rounded-full bg-aura-gradient px-3 text-xs font-medium text-primary-foreground"
                           >
                             Add unlisted song
@@ -1289,8 +1341,19 @@ export function AuraLinkBuilder() {
                         <input
                           type="checkbox"
                           className="mt-0.5"
-                          checked={unlistedAcknowledged}
-                          onChange={(e) => setUnlistedAcknowledged(e.target.checked)}
+                          checked={publishState.unlistedIds.every((id) =>
+                            unlistedConsents.includes(unlistedConsentKey(id, consentDestination)),
+                          )}
+                          onChange={(e) => {
+                            const keys = publishState.unlistedIds.map((id) =>
+                              unlistedConsentKey(id, consentDestination),
+                            );
+                            setUnlistedConsents((prev) =>
+                              e.target.checked
+                                ? Array.from(new Set([...prev, ...keys]))
+                                : prev.filter((key) => !keys.includes(key)),
+                            );
+                          }}
                           data-testid="unlisted-exposure-ack"
                         />
                         <span>
