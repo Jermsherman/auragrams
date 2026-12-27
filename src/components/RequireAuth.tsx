@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  captureAndPersistReturnPath,
+  isBlockedReturnPath,
+  locationToReturnPath,
+} from "@/lib/authReturnPath";
 
 /**
  * Client-side gate for routes that require authentication and a completed
@@ -14,14 +19,21 @@ export function RequireAuth({ children, requireOnboarding = true }: { children: 
 
   useEffect(() => {
     if (loading) return;
+    const current = locationToReturnPath(loc);
+    // The effect can re-run after the router has already moved to /auth.
+    // Never rewrite the return destination to /auth or /onboarding.
+    if (isBlockedReturnPath(current) || isBlockedReturnPath(loc.pathname)) return;
+
     if (!user) {
-      nav({ to: "/auth", search: { redirect: loc.pathname, mode: "signin" } });
+      const redirect = captureAndPersistReturnPath(loc) ?? "/create";
+      nav({ to: "/auth", search: { redirect, mode: "signin" }, replace: true });
       return;
     }
     if (requireOnboarding && profile && !profile.username) {
-      nav({ to: "/onboarding", search: { redirect: loc.pathname } });
+      const redirect = captureAndPersistReturnPath(loc) ?? "/create";
+      nav({ to: "/onboarding", search: { redirect }, replace: true });
     }
-  }, [loading, user, profile, requireOnboarding, nav, loc.pathname]);
+  }, [loading, user, profile, requireOnboarding, nav, loc]);
 
   if (loading || !user) {
     return (

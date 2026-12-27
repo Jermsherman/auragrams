@@ -7,13 +7,23 @@ import { supabase } from "@/integrations/supabase/client";
 import { checkUsernameAvailable } from "@/lib/cloudAura";
 import { ArrowRight, AtSign, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import {
+  buildAuthSearch,
+  clearAuthHop,
+  destinationAfterOnboarding,
+  persistReturnPath,
+  resolveReturnPath,
+  sanitizeReturnPath,
+} from "@/lib/authReturnPath";
+import { navigateReturnPath } from "@/lib/navigateReturnPath";
 
 type Search = { redirect?: string };
 
 export const Route = createFileRoute("/onboarding")({
-  validateSearch: (s: Record<string, unknown>): Search => ({
-    redirect: typeof s.redirect === "string" ? s.redirect : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): Search => {
+    const redirect = sanitizeReturnPath(s.redirect, "");
+    return { redirect: redirect || undefined };
+  },
   head: () => ({
     meta: [{ title: "Welcome to Auragram" }],
   }),
@@ -32,12 +42,22 @@ function OnboardingPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) nav({ to: "/auth", search: { redirect: "/onboarding" } });
-  }, [loading, user, nav]);
+    const redirect = resolveReturnPath(search.redirect, "");
+    if (redirect) persistReturnPath(redirect);
+  }, [search.redirect]);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      const redirect = resolveReturnPath(search.redirect);
+      nav({ to: "/auth", search: buildAuthSearch(redirect, "signin") });
+    }
+  }, [loading, user, nav, search.redirect]);
 
   useEffect(() => {
     if (profile?.username) {
-      nav({ to: search.redirect || "/create" });
+      const dest = destinationAfterOnboarding(search.redirect);
+      clearAuthHop();
+      navigateReturnPath(nav, dest);
     }
   }, [profile, nav, search.redirect]);
 
@@ -69,7 +89,9 @@ function OnboardingPage() {
       if (error) throw error;
       await refreshProfile();
       toast.success("You're in.");
-      nav({ to: search.redirect || "/create" });
+      const dest = destinationAfterOnboarding(search.redirect);
+      clearAuthHop();
+      navigateReturnPath(nav, dest);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Could not finish onboarding";
       toast.error(msg);
