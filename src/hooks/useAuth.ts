@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { clearPlaybackCache, setPlaybackCacheScope } from "@/lib/audioStorage";
 
 export type Profile = {
   id: string;
@@ -40,12 +41,15 @@ export function useAuth() {
     const { data: sub } = supabase.auth.onAuthStateChange((_evt, sess) => {
       sessionCache = sess;
       setSession(sess);
+      setPlaybackCacheScope(sess?.user?.id ?? null);
+      if (!sess) clearPlaybackCache();
       // Defer profile fetch to avoid auth deadlocks
       setTimeout(() => { refreshProfile(sess?.user ?? null); }, 0);
     });
     supabase.auth.getSession().then(({ data }) => {
       sessionCache = data.session;
       setSession(data.session);
+      setPlaybackCacheScope(data.session?.user?.id ?? null);
       setLoading(false);
       refreshProfile(data.session?.user ?? null);
     });
@@ -59,6 +63,8 @@ export function useAuth() {
     loading,
     refreshProfile: () => refreshProfile(session?.user ?? null),
     signOut: async () => {
+      clearPlaybackCache();
+      setPlaybackCacheScope(null);
       await supabase.auth.signOut();
       profileCache = null;
     },

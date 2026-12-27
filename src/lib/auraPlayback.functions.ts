@@ -13,6 +13,16 @@ export type PlaybackResult =
   | { url: string; expiresIn: number }
   | { error: "missing" | "private" | "unavailable" };
 
+/** Drafts stay owner-only. Public and unlisted Auras can mint a playback URL. */
+export function canMintPlaybackUrl(opts: {
+  status: string | null | undefined;
+  auraOwnerProfileId: string;
+  requesterProfileId: string | null;
+}): boolean {
+  if (opts.status === "public" || opts.status === "unlisted") return true;
+  return !!opts.requesterProfileId && opts.requesterProfileId === opts.auraOwnerProfileId;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const getAuraPlaybackUrl = createServerFn({ method: "POST" })
@@ -55,7 +65,15 @@ export const getAuraPlaybackUrl = createServerFn({ method: "POST" })
     }
 
     // Drafts are indistinguishable from missing records for anyone else.
-    if (!published && !isOwner) return { error: "private" };
+    if (
+      !canMintPlaybackUrl({
+        status: aura.status,
+        auraOwnerProfileId: aura.user_id,
+        requesterProfileId: isOwner ? aura.user_id : null,
+      })
+    ) {
+      return { error: "private" };
+    }
 
     // The path must be exactly <authUserId>/<auraId>/<file> so no other
     // storage object can ever be signed through this endpoint.

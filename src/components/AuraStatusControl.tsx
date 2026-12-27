@@ -15,6 +15,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AURA_STATUS_META, updateAuraStatus, type AuraStatus } from "@/lib/auraStatus";
+import { clearPlaybackCache } from "@/lib/audioStorage";
+import { detachAuraFromOwnerAuraLinks } from "@/lib/auralinkService";
+import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<AuraStatus, typeof Lock> = {
@@ -44,6 +47,7 @@ export function AuraStatusControl({
   status: AuraStatus;
   onChange: (next: AuraStatus) => void;
 }) {
+  const { profile } = useAuth();
   const [saving, setSaving] = useState(false);
   const [confirmPublic, setConfirmPublic] = useState(false);
 
@@ -52,6 +56,14 @@ export function AuraStatusControl({
     setSaving(true);
     try {
       await updateAuraStatus(auraId, next);
+      clearPlaybackCache(auraId);
+      if (next === "draft" && profile?.id) {
+        try {
+          await detachAuraFromOwnerAuraLinks(profile.id, auraId);
+        } catch {
+          toast.warning("This Aura is a draft, but an AuraLink may still list it until you edit that page.");
+        }
+      }
       onChange(next);
       toast.success(
         next === "public"

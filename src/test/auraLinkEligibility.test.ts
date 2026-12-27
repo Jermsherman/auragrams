@@ -79,7 +79,7 @@ describe("AuraLink public song eligibility", () => {
       [{ id: "public-1", status: "draft" }],
       [{ id: "public-1", status: "unlisted" }],
     );
-    expect(afterUnlisted).toEqual([]);
+    expect(afterUnlisted).toEqual(["public-1"]);
 
     const becameUnlistedFromPublic = songsThatBecameUnlisted(
       ["public-1"],

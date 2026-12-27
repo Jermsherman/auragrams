@@ -87,6 +87,115 @@ export async function deleteArtistProfile(id: string) {
 
 // ------------- Auras -------------
 
+export type CloudAudioWrite = {
+  audio_storage_path?: string | null;
+  audio_public_url?: null;
+  audio_file_name?: string | null;
+  audio_mime_type?: string | null;
+  audio_size_bytes?: number | null;
+  audio_duration_seconds?: number | null;
+};
+
+/**
+ * Build the audio columns for a cloud write.
+ * Updates omit absent audio fields so a missing local path cannot clobber
+ * the stored `audio_storage_path`. Clearing is reserved for `clearAudio`.
+ */
+export function resolveCloudAudioFields(opts: {
+  saved: Pick<
+    SavedAura,
+    | "audioStoragePath"
+    | "audioFileName"
+    | "audioMimeType"
+    | "audioSizeBytes"
+    | "audioDurationSeconds"
+  >;
+  existing?: {
+    audio_storage_path?: string | null;
+    audio_file_name?: string | null;
+    audio_mime_type?: string | null;
+    audio_size_bytes?: number | null;
+    audio_duration_seconds?: number | null;
+  } | null;
+  clearAudio?: boolean;
+  isUpdate: boolean;
+}): CloudAudioWrite {
+  if (opts.clearAudio) {
+    return {
+      audio_storage_path: null,
+      audio_public_url: null,
+      audio_file_name: null,
+      audio_mime_type: null,
+      audio_size_bytes: null,
+      audio_duration_seconds: null,
+    };
+  }
+
+  const path = opts.saved.audioStoragePath;
+  if (typeof path === "string" && path.length > 0) {
+    return {
+      audio_storage_path: path,
+      audio_public_url: null,
+      audio_file_name: opts.saved.audioFileName ?? opts.existing?.audio_file_name ?? null,
+      audio_mime_type: opts.saved.audioMimeType ?? opts.existing?.audio_mime_type ?? null,
+      audio_size_bytes: opts.saved.audioSizeBytes ?? opts.existing?.audio_size_bytes ?? null,
+      audio_duration_seconds:
+        opts.saved.audioDurationSeconds ?? opts.existing?.audio_duration_seconds ?? null,
+    };
+  }
+
+  // Existing cloud Aura: leave stored audio columns untouched.
+  if (opts.isUpdate) return {};
+
+  return {
+    audio_storage_path: null,
+    audio_public_url: null,
+    audio_file_name: opts.saved.audioFileName ?? null,
+    audio_mime_type: opts.saved.audioMimeType ?? null,
+    audio_size_bytes: opts.saved.audioSizeBytes ?? null,
+    audio_duration_seconds: opts.saved.audioDurationSeconds ?? null,
+  };
+}
+
+/** Safe, non-private signal that an Aura has uploaded audio. */
+export function auraHasUploadedAudio(row: {
+  source_type?: string | null;
+  audio_file_name?: string | null;
+  audio_duration_seconds?: number | null;
+  audio_storage_path?: string | null;
+}): boolean {
+  if (row.source_type === "upload" || row.source_type === "raw_recording") return true;
+  if (row.audio_file_name) return true;
+  if (typeof row.audio_duration_seconds === "number") return true;
+  // Owner reads may include the private path; public/unlisted RPCs omit it.
+  if (row.audio_storage_path) return true;
+  return false;
+}
+
+/** Choose the uploaded-track layout from safe source metadata, not a private path. */
+export function shouldRenderUploadedAuraView(track: {
+  hasLocalAudio?: boolean;
+  hasUploadedAudio?: boolean;
+  sourceType?: string | null;
+  audioFileName?: string | null;
+}): boolean {
+  if (track.hasLocalAudio || track.hasUploadedAudio) return true;
+  if (track.sourceType === "upload" || track.sourceType === "raw_recording") return true;
+  if (track.audioFileName) return true;
+  return false;
+}
+
+/** Private storage paths stay off public/unlisted payloads. */
+export function publicSafeAudioStoragePath(
+  row: { audio_storage_path?: string | null; user_id?: string | null },
+  viewerProfileId?: string | null,
+): string | undefined {
+  if (viewerProfileId && row.user_id === viewerProfileId) {
+    return row.audio_storage_path ?? undefined;
+  }
+  return undefined;
+}
+
 export async function saveAuraToCloud(opts: {
   saved: SavedAura;
   userId: string;
@@ -94,6 +203,7 @@ export async function saveAuraToCloud(opts: {
   artistProfileId: string | null;
   publicArtistName: string | null;
   publicHandle: string | null;
+  clearAudio?: boolean;
 }) {
   const { saved, userId, visibilityMode, artistProfileId, publicArtistName, publicHandle } = opts;
 
@@ -140,13 +250,6 @@ export async function saveAuraToCloud(opts: {
     },
     public_artist_name: publicArtistName,
     public_handle: publicHandle,
-    audio_storage_path: saved.audioStoragePath ?? null,
-    // audio_public_url is legacy — the bucket is private now and we mint signed URLs at read time.
-    audio_public_url: null,
-    audio_file_name: saved.audioFileName ?? null,
-    audio_mime_type: saved.audioMimeType ?? null,
-    audio_size_bytes: saved.audioSizeBytes ?? null,
-    audio_duration_seconds: saved.audioDurationSeconds ?? null,
     extra: {
       coverUrl: coverUrl ?? null,
       keyConfidence: saved.keyConfidence,
@@ -159,7 +262,26 @@ export async function saveAuraToCloud(opts: {
       coreShape: normalizeCoreShape(saved.coreShape),
     },
   };
-  const { error } = await supabase.from("auras").upsert(row);
+
+  const { data: existing } = await supabase
+    .from("auras")
+    .select(
+      "id,audio_storage_path,audio_file_name,audio_mime_type,audio_size_bytes,audio_duration_seconds",
+    )
+    .eq("id", saved.id)
+    .maybeSingle();
+
+  const audioFields = resolveCloudAudioFields({
+    saved,
+    existing: existing ?? null,
+    clearAudio: opts.clearAudio === true,
+    isUpdate: !!existing,
+  });
+  const payload = { ...row, ...audioFields };
+
+  const { error } = existing
+    ? await supabase.from("auras").update(payload).eq("id", saved.id)
+    : await supabase.from("auras").upsert(payload);
   if (error) throw error;
 
   // Auras identified from their own audio never ask a model to describe them.
@@ -348,6 +470,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     influenceSettings: extra.influenceSettings,
     audioStoragePath: row.audio_storage_path ?? undefined,
     audioPublicUrl: undefined, // resolve via hydrateSavedAuraAudioUrls() — bucket is private.
+    hasUploadedAudio: auraHasUploadedAudio(row),
     audioFileName: row.audio_file_name ?? undefined,
     audioMimeType: row.audio_mime_type ?? undefined,
     audioSizeBytes: row.audio_size_bytes ?? undefined,

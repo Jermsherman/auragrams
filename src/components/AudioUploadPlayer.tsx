@@ -58,6 +58,8 @@ type Props = {
   onMetricsReady?: (metrics: React.MutableRefObject<AudioMetrics>) => void;
   onPlayingChange?: (playing: boolean) => void;
   onDuration?: (seconds: number) => void;
+  /** Fired when the current src fails, including an expired signed URL. */
+  onPlaybackError?: () => void;
 };
 
 const SUPPORTED_MIME_PREFIX = "audio/";
@@ -80,6 +82,7 @@ export function AudioUploadPlayer({
   onMetricsReady,
   onPlayingChange,
   onDuration,
+  onPlaybackError,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -147,6 +150,7 @@ export function AudioUploadPlayer({
       const err = a.error;
       setLastError("This track could not be played. Try again in a moment.");
       console.error("[AudioUploadPlayer] Audio error:", err?.code, err?.message);
+      onPlaybackError?.();
     };
     a.addEventListener("loadedmetadata", onLoadedMetadata);
     a.addEventListener("durationchange", onLoadedMetadata);
@@ -169,7 +173,7 @@ export function AudioUploadPlayer({
       a.removeEventListener("ended", onStop);
       a.removeEventListener("error", onErr);
     };
-  }, [src, onPlayingChange, onDuration]);
+  }, [src, onPlayingChange, onDuration, onPlaybackError]);
 
   // While playing: a smooth playhead, and the loop of the pinned passage.
   useEffect(() => {

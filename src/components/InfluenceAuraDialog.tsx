@@ -22,7 +22,7 @@ import { generateAuraInputFromTrack } from "@/lib/auraInputs";
 import { persistableMoodTags } from "@/lib/moodGroups";
 import { flags } from "@/lib/featureFlags";
 import { updateTrack, type Track } from "@/lib/tracks";
-import { isAuraSaved, saveAuraFromTrack, savedAuraFromTrack } from "@/lib/farm";
+import { getSavedAura, isAuraSaved, saveAuraFromTrack, savedAuraFromTrack } from "@/lib/farm";
 import { saveAuraToCloud } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
 import type { VisibilityMode, ArtistProfile } from "@/lib/identity";
@@ -152,8 +152,23 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
           profile && (wasSaved || resolved)
             ? async (next) => {
                 const saved = savedAuraFromTrack(next);
+                const farmCopy = getSavedAura(next.id);
                 await saveAuraToCloud({
-                  saved,
+                  saved: {
+                    ...saved,
+                    audioStoragePath:
+                      next.audioStoragePath ?? farmCopy?.audioStoragePath ?? track.audioStoragePath,
+                    audioFileName: next.audioFileName ?? farmCopy?.audioFileName ?? track.audioFileName,
+                    audioMimeType: next.audioMimeType ?? farmCopy?.audioMimeType ?? track.audioMimeType,
+                    audioSizeBytes:
+                      next.audioSizeBytes ?? farmCopy?.audioSizeBytes ?? track.audioSizeBytes,
+                    audioDurationSeconds:
+                      next.audioDurationSeconds ??
+                      farmCopy?.audioDurationSeconds ??
+                      track.audioDurationSeconds,
+                    songNote: next.songNote ?? farmCopy?.songNote ?? track.songNote,
+                    moodTags: saved.moodTags,
+                  },
                   userId: profile.id,
                   visibilityMode: identity.mode,
                   artistProfileId:

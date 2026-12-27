@@ -38,7 +38,11 @@ export const Route = createFileRoute("/l/$slug")({
       const rows = await getShareableAuras(page.selectedAuraIds);
       auras = rows
         .filter((row) => row.status === "public" || row.status === "unlisted")
-        .map(mapAuraRowToSaved);
+        .map((row) => {
+          const saved = mapAuraRowToSaved(row);
+          // Public AuraLink payloads never carry the private storage path.
+          return { ...saved, audioStoragePath: undefined };
+        });
       await hydratePublicAuraAudioUrls(auras);
     }
     const { data: hidden } = await supabase.rpc("auralink_badge_hidden", { _page_id: page.id });

@@ -80,6 +80,7 @@ type Props = {
   onAddToAuracle?: () => void;
   onStory?: () => void;
   onDelete: () => void;
+  onPlaybackError?: () => void;
   statusControl?: ReactNode;
   social?: ReactNode;
   dialogs?: ReactNode;
@@ -107,6 +108,7 @@ export function UploadedAuraView({
   onAddToAuracle,
   onStory,
   onDelete,
+  onPlaybackError,
   statusControl,
   social,
   dialogs,
@@ -248,6 +250,7 @@ export function UploadedAuraView({
                   metricsRef.current = m;
                   force((n) => n + 1);
                 }}
+                onPlaybackError={onPlaybackError}
               />
             ) : audioLoading ? (
               <p className="glass rounded-2xl px-5 py-5 text-center text-sm text-muted-foreground">

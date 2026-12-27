@@ -5,8 +5,8 @@
 import { persistReturnPath } from "./authReturnPath";
 import { getPendingAura, clearPendingAura } from "./pendingAura";
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
-import type { SavedAura } from "./farm";
-import type { Track } from "./tracks";
+import { persistDurableAudioLocally, type SavedAura } from "./farm";
+import { getTrack, saveTrack, type Track } from "./tracks";
 
 export const CLAIM_INTENT_KEY = "auragram_pending_claim";
 export const CLAIM_LOCK_KEY = "auragram_claim_lock";
@@ -162,6 +162,32 @@ export function shouldAttemptGuestClaim(opts: {
   return readClaimIntent()?.auraId === opts.auraId;
 }
 
+function persistClaimedAudioLocally(auraId: string, saved: SavedAura) {
+  const audio = {
+    audioStoragePath: saved.audioStoragePath,
+    audioPublicUrl: saved.audioPublicUrl,
+    audioFileName: saved.audioFileName,
+    audioMimeType: saved.audioMimeType,
+    audioSizeBytes: saved.audioSizeBytes,
+    audioDurationSeconds: saved.audioDurationSeconds,
+  };
+  const track = getTrack(auraId);
+  if (track) {
+    saveTrack({
+      ...track,
+      ...(audio.audioStoragePath ? { audioStoragePath: audio.audioStoragePath } : {}),
+      ...(audio.audioPublicUrl ? { audioPublicUrl: audio.audioPublicUrl } : {}),
+      ...(audio.audioFileName ? { audioFileName: audio.audioFileName } : {}),
+      ...(audio.audioMimeType ? { audioMimeType: audio.audioMimeType } : {}),
+      ...(typeof audio.audioSizeBytes === "number" ? { audioSizeBytes: audio.audioSizeBytes } : {}),
+      ...(typeof audio.audioDurationSeconds === "number"
+        ? { audioDurationSeconds: audio.audioDurationSeconds }
+        : {}),
+    });
+  }
+  persistDurableAudioLocally(auraId, audio);
+}
+
 export function buildGuestClaimPayload(track: Track, saved: SavedAura): GuestClaimPayload {
   const coreShape = normalizeCoreShape(track.coreShape ?? saved.coreShape);
   const songNote = track.songNote ?? saved.songNote;
@@ -251,6 +277,7 @@ export async function claimGuestAura(deps: ClaimGuestAuraDeps): Promise<GuestCla
     }
 
     await deps.saveToCloud(enriched);
+    persistClaimedAudioLocally(deps.auraId, enriched);
     markAuraClaimed(deps.auraId);
     clearPendingAura();
     clearClaimIntent();
