@@ -34,6 +34,7 @@ import {
   THEME_LIST,
   DEFAULT_CUSTOM_THEME,
   DEFAULT_SECTION_ORDER,
+  LINKS_FIRST_SECTION_ORDER,
   FONT_PAIRS,
   resolveTheme,
   slugify,
@@ -77,6 +78,10 @@ import {
   unlistedConsentKey,
   UNLISTED_AURALINK_WARNING,
 } from "@/lib/auraLinkEligibility";
+import {
+  isMusicFirstSectionOrder,
+  sectionOrderForMusicFirst,
+} from "@/lib/auraLinkCatalog";
 
 function newAuraLinkId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -175,7 +180,7 @@ export function AuraLinkBuilder() {
     decorations?: AuraLinkDecorations;
     background?: AuraLinkBackground;
     sectionOrder?: AuraLinkSectionKey[];
-  }>({});
+  }>({ sectionOrder: [...DEFAULT_SECTION_ORDER] });
   /** When set, the page palette follows this Aura live (theme mode "auraMatch"). */
   const [auraMatchId, setAuraMatchId] = useState<string | undefined>(undefined);
   const themeValue: AuraLinkTheme = auraMatchId
@@ -890,7 +895,7 @@ export function AuraLinkBuilder() {
             className="inline-flex items-center gap-2 rounded-full glass px-4 h-10 text-xs"
           >
             {showPreview ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            {showPreview ? "Edit" : "Preview"}
+            {showPreview ? "Edit" : "Preview as fan"}
           </button>
         </div>
 
@@ -1369,7 +1374,7 @@ export function AuraLinkBuilder() {
                         <div className="flex items-center gap-2 mb-2">
                           <div className="inline-flex items-center gap-1.5 rounded-full bg-aura-gradient/15 border border-foreground/15 px-2.5 h-6 text-[10px] uppercase tracking-[0.24em]">
                             <Star className="h-3 w-3" />
-                            Featured plays on hero
+                            Featured Hero track
                           </div>
                           <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
                             · drag to reorder
@@ -1846,9 +1851,33 @@ export function AuraLinkBuilder() {
                 </div>
 
                 <div>
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/30 px-3 py-3">
+                    <div className="min-w-0">
+                      <Label htmlFor="music-first-order" className="text-sm">Music first</Label>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Show the featured song and catalog above streaming and custom links. Turn off to put links first.
+                      </p>
+                    </div>
+                    <Switch
+                      id="music-first-order"
+                      data-testid="music-first-toggle"
+                      checked={isMusicFirstSectionOrder(themeExtras.sectionOrder)}
+                      onCheckedChange={(checked) =>
+                        setThemeExtras((x) => ({
+                          ...x,
+                          sectionOrder: sectionOrderForMusicFirst(checked),
+                        }))
+                      }
+                    />
+                  </div>
                   <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground/80 px-1 mb-2">Section order</div>
                   <div className="space-y-1.5">
-                    {(themeExtras.sectionOrder ?? DEFAULT_SECTION_ORDER).map((k, i, arr) => (
+                    {(themeExtras.sectionOrder?.length
+                      ? themeExtras.sectionOrder
+                      : editingId
+                        ? LINKS_FIRST_SECTION_ORDER
+                        : DEFAULT_SECTION_ORDER
+                    ).map((k, i, arr) => (
                       <div key={k} className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/30 px-3 py-2">
                         <span className="text-xs text-muted-foreground w-6">{i + 1}.</span>
                         <span className="flex-1 text-sm capitalize">{k}</span>
@@ -1976,7 +2005,7 @@ export function AuraLinkBuilder() {
                   onClick={() => setShowPreview(true)}
                   className="lg:hidden btn-ghost min-h-11"
                 >
-                  <Eye className="h-4 w-4" /> Preview AuraLink
+                  <Eye className="h-4 w-4" /> Preview as fan
                 </button>
                 <button
                   onClick={publish}
@@ -1993,14 +2022,26 @@ export function AuraLinkBuilder() {
           <aside className={showPreview ? "" : "hidden lg:block"}>
             <div className="lg:sticky lg:top-20">
               <div className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
-                Live Preview
+                Preview as fan
               </div>
               <p className="text-[10px] text-muted-foreground mb-2">
-                Preview matches the public page: only unlisted and public songs appear. Creation
-                access is currently limited.
+                Preview matches the signed-out artist page: only unlisted and public songs appear,
+                the featured hero stays playable, and music sits above links unless you turn music-first off.
               </p>
-              <div className="rounded-[28px] overflow-hidden ring-1 ring-foreground/10 shadow-2xl bg-black/40 mx-auto w-full max-w-[360px]">
-                <AuraLinkView page={previewPage} auras={previewAuras} showLogo={false} />
+              <div
+                className="rounded-[28px] overflow-hidden ring-1 ring-foreground/10 shadow-2xl bg-black/40 mx-auto w-full max-w-[360px]"
+                data-testid="preview-as-fan"
+              >
+                <AuraLinkView
+                  page={previewPage}
+                  auras={previewAuras}
+                  showLogo={false}
+                  social={{
+                    username: profile?.username,
+                    isSelf: false,
+                    onFollow: () => undefined,
+                  }}
+                />
               </div>
             </div>
           </aside>

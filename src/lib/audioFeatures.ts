@@ -1,6 +1,6 @@
 // Lightweight audio feature extraction (Web Audio only, no deps).
 import { estimateTempo, type TempoEstimate } from "./audioSignature";
-// Single-pass FFT over a few mid-track windows, plus envelope/transient stats.
+// FFT windows spread across the full track, plus envelope/transient stats.
 
 export type AudioBands = { bass: number; mid: number; treble: number };
 
@@ -27,6 +27,8 @@ export type AudioFeatures = {
   zeroCrossingRate: number;    // 0..1
   /** BPM from rhythmic onsets; null unless the reading is reliable. */
   estimatedTempo: number | null;
+  /** False when the mix reading is too short, silent, or otherwise unrepresentative. */
+  frequencyBalanceRepresentative: boolean;
 
   // composite scores --------------------------------------------------
   densityScore: number;        // 0..1 fullness
@@ -419,18 +421,22 @@ export function analyzeBuffer(
   const tempo = "tempo" in opts ? opts.tempo : estimateTempo(mono, sr);
   if (tempo?.reliable) estimatedTempo = Math.round(tempo.bpm);
 
-  // ---- Frequency-domain ----
+  // ---- Frequency-domain: sample active windows across the whole recording ----
   const N = 4096;
-  const numWindows = Math.min(8, Math.floor(len / N));
-  const startBase = Math.max(0, Math.floor((len - numWindows * N) / 2));
   const spec = new Float32Array(N / 2);
   let used = 0;
+  const maxStart = Math.max(0, len - N);
+  const possibleWindows = Math.max(1, Math.floor(len / N) || 1);
+  const numWindows = Math.min(16, possibleWindows);
   for (let w = 0; w < numWindows; w++) {
-    const off = startBase + w * N;
+    const off =
+      numWindows === 1 || maxStart === 0
+        ? 0
+        : Math.round((w * maxStart) / (numWindows - 1));
     const re = new Float32Array(N), im = new Float32Array(N);
     for (let i = 0; i < N; i++) {
       const han = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
-      re[i] = mono[off + i] * han;
+      re[i] = (mono[off + i] ?? 0) * han;
     }
     let p = 0; for (let i = 0; i < N; i += 16) p += re[i] * re[i];
     if (p < 1e-5) continue;
@@ -438,6 +444,8 @@ export function analyzeBuffer(
     for (let k = 0; k < N / 2; k++) spec[k] += Math.sqrt(re[k] * re[k] + im[k] * im[k]);
     used++;
   }
+  const durationForBalance = len / sr;
+  const frequencyBalanceRepresentative = used >= 3 && durationForBalance >= 2;
 
   let brightness = 0.4;
   let bands: AudioBands = { bass: 0.33, mid: 0.34, treble: 0.33 };
@@ -496,6 +504,7 @@ export function analyzeBuffer(
     rhythmIntensity,
     zeroCrossingRate,
     estimatedTempo,
+    frequencyBalanceRepresentative,
     densityScore,
     energyScore: energy,
     warmthScore,

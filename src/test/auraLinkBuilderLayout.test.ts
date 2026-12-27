@@ -21,4 +21,10 @@ describe("AuraLink builder mobile action bar", () => {
     expect(builder).toContain("builder-form-pad");
     expect(css).toContain("padding-bottom: calc(var(--mobile-nav-clearance) + 5.5rem);");
   });
+
+  it("keeps Preview as fan on the public AuraLink renderer", () => {
+    expect(builder).toContain("Preview as fan");
+    expect(builder).toContain("AuraLinkView");
+    expect(builder).toContain("previewAuras");
+  });
 });

@@ -57,10 +57,20 @@ const track: Track = {
 
 const FAN_URL = "https://auragram.example/aura/aura-draft-1";
 
+function stubNavigator(partial: Record<string, unknown>) {
+  for (const [key, value] of Object.entries(partial)) {
+    Object.defineProperty(navigator, key, {
+      configurable: true,
+      writable: true,
+      value,
+    });
+  }
+}
+
 describe("draft share privacy", () => {
   beforeEach(() => {
     updateAuraStatus.mockReset();
-    Object.assign(navigator, {
+    stubNavigator({
       clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
       share: vi.fn().mockResolvedValue(undefined),
     });
@@ -240,7 +250,7 @@ describe("draft share privacy", () => {
 
   it("shares a confirmed song link through the native share sheet", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { share });
+    stubNavigator({ share });
     render(
       <ShareDialog track={track} url={FAN_URL} open hideTrigger auraStatus="public" isOwner />,
     );

@@ -39,6 +39,10 @@ export type AudioUploadFileMeta = {
 export type AudioDeckHandle = {
   /** Jump to a time in seconds; optionally start playing. */
   seekTo: (seconds: number, play?: boolean) => void;
+  /** Current playhead in seconds. */
+  getCurrentTime: () => number;
+  /** Known duration in seconds, or 0 before metadata. */
+  getDuration: () => number;
 };
 
 type Props = {
@@ -58,6 +62,7 @@ type Props = {
   onMetricsReady?: (metrics: React.MutableRefObject<AudioMetrics>) => void;
   onPlayingChange?: (playing: boolean) => void;
   onDuration?: (seconds: number) => void;
+  onTimeUpdate?: (seconds: number) => void;
   /** Fired when the current src fails, including an expired signed URL. */
   onPlaybackError?: () => void;
 };
@@ -82,6 +87,7 @@ export function AudioUploadPlayer({
   onMetricsReady,
   onPlayingChange,
   onDuration,
+  onTimeUpdate,
   onPlaybackError,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -96,6 +102,15 @@ export function AudioUploadPlayer({
   const loopingRef = useRef(false);
   passageRef.current = passage;
   loopingRef.current = looping;
+  const onPlayingChangeRef = useRef(onPlayingChange);
+  const onDurationRef = useRef(onDuration);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+  const onPlaybackErrorRef = useRef(onPlaybackError);
+  onPlayingChangeRef.current = onPlayingChange;
+  onDurationRef.current = onDuration;
+  onTimeUpdateRef.current = onTimeUpdate;
+  onPlaybackErrorRef.current = onPlaybackError;
+  const loadedSrcRef = useRef<string | null>(null);
 
   // --- Web Audio graph (built lazily on first Play) ---
   const ctxRef = useRef<AudioContext | null>(null);
@@ -135,45 +150,52 @@ export function AudioUploadPlayer({
     const onLoadedMetadata = () => {
       const d = isFinite(a.duration) ? a.duration : 0;
       setDuration(d);
-      if (d) onDuration?.(d);
+      if (d) onDurationRef.current?.(d);
     };
-    const onTimeUpdate = () => setTime(a.currentTime);
+    const handleTimeUpdate = () => {
+      setTime(a.currentTime);
+      onTimeUpdateRef.current?.(a.currentTime);
+    };
     const onPlay = () => {
       setPlaying(true);
-      onPlayingChange?.(true);
+      onPlayingChangeRef.current?.(true);
     };
     const onStop = () => {
       setPlaying(false);
-      onPlayingChange?.(false);
+      onPlayingChangeRef.current?.(false);
     };
     const onErr = () => {
       const err = a.error;
       setLastError("This track could not be played. Try again in a moment.");
       console.error("[AudioUploadPlayer] Audio error:", err?.code, err?.message);
-      onPlaybackError?.();
+      onPlaybackErrorRef.current?.();
     };
     a.addEventListener("loadedmetadata", onLoadedMetadata);
     a.addEventListener("durationchange", onLoadedMetadata);
-    a.addEventListener("timeupdate", onTimeUpdate);
+    a.addEventListener("timeupdate", handleTimeUpdate);
     a.addEventListener("play", onPlay);
     a.addEventListener("pause", onStop);
     a.addEventListener("ended", onStop);
     a.addEventListener("error", onErr);
-    try {
-      a.load();
-    } catch {
-      /* ignore */
+    if (loadedSrcRef.current !== src) {
+      loadedSrcRef.current = src;
+      try {
+        a.load();
+      } catch {
+        /* ignore */
+      }
     }
+    if (isFinite(a.duration) && a.duration > 0) onLoadedMetadata();
     return () => {
       a.removeEventListener("loadedmetadata", onLoadedMetadata);
       a.removeEventListener("durationchange", onLoadedMetadata);
-      a.removeEventListener("timeupdate", onTimeUpdate);
+      a.removeEventListener("timeupdate", handleTimeUpdate);
       a.removeEventListener("play", onPlay);
       a.removeEventListener("pause", onStop);
       a.removeEventListener("ended", onStop);
       a.removeEventListener("error", onErr);
     };
-  }, [src, onPlayingChange, onDuration, onPlaybackError]);
+  }, [src]);
 
   // While playing: a smooth playhead, and the loop of the pinned passage.
   useEffect(() => {
@@ -187,6 +209,7 @@ export function AudioUploadPlayer({
         if (to !== null) a.currentTime = to;
       }
       setTime(a.currentTime);
+      onTimeUpdateRef.current?.(a.currentTime);
     }, 20);
   }, [playing]);
 
@@ -252,19 +275,33 @@ export function AudioUploadPlayer({
     (seconds: number, andPlay = false) => {
       const a = audioRef.current;
       if (!a) return;
-      const max = isFinite(a.duration) ? a.duration : duration;
-      const t = Math.max(0, Math.min(max || 0, seconds));
+      const mediaDuration = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const max = mediaDuration || duration;
+      if (!(max > 0)) return;
+      const t = Math.max(0, Math.min(max, seconds));
       // Seeking away from a looping passage ends the loop; the pin stays.
       const p = passageRef.current;
       if (p && loopingRef.current && leavesPassage(t, p)) setLooping(false);
       a.currentTime = t;
       setTime(t);
+      onTimeUpdateRef.current?.(t);
       if (andPlay && a.paused) void play();
     },
     [duration, play],
   );
 
-  useImperativeHandle(ref, () => ({ seekTo }), [seekTo]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      seekTo,
+      getCurrentTime: () => audioRef.current?.currentTime ?? time,
+      getDuration: () => {
+        const d = audioRef.current?.duration;
+        return d && isFinite(d) ? d : duration;
+      },
+    }),
+    [seekTo, time, duration],
+  );
 
   const pinHere = () => {
     const a = audioRef.current;
