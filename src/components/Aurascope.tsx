@@ -51,6 +51,8 @@ type Props = {
   spinnable?: boolean;
   /** CSS length overriding the preset size, e.g. "var(--scope)". */
   dimension?: string;
+  /** Hero enclosure badge. Defaults to on for large hero scopes. */
+  showInstrumentBadge?: boolean;
   className?: string;
   style?: CSSProperties;
 };
@@ -137,6 +139,7 @@ export function Aurascope({
   animate = true,
   spinnable = false,
   dimension,
+  showInstrumentBadge = true,
   className,
   style,
 }: Props) {
@@ -229,6 +232,7 @@ export function Aurascope({
             colors={colors}
             effect={effect}
             animate={animate}
+            showInstrumentBadge={showInstrumentBadge}
           />
           {showLabelResolved && <Label aura={aura} mode={mode} />}
         </div>
@@ -260,6 +264,7 @@ export function Aurascope({
         animate={animate}
         spinnable={spinnable}
         dimension={dimension}
+        showInstrumentBadge={showInstrumentBadge}
       />
       {showLabelResolved && <Label aura={aura} mode={mode} />}
     </div>
@@ -281,6 +286,7 @@ function AurascopeLens({
   animate,
   spinnable = false,
   dimension,
+  showInstrumentBadge = true,
 }: {
   size: AurascopeSize;
   mode: AurascopeMode;
@@ -296,6 +302,7 @@ function AurascopeLens({
   animate: boolean;
   spinnable?: boolean;
   dimension?: string;
+  showInstrumentBadge?: boolean;
 }) {
   const dim = SIZE_PX[size];
   const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
@@ -443,7 +450,7 @@ function AurascopeLens({
       )}
 
       {/* Etched instrument badge, reserved for the hero enclosure. */}
-      {hero && size === "large" && (
+      {hero && size === "large" && showInstrumentBadge && (
         <div className="absolute bottom-2.5 left-0 right-0 text-center pointer-events-none">
           <span className="text-[8.5px] font-medium uppercase tracking-[0.36em] text-foreground/45 [text-shadow:0_1px_0_var(--background)]">
             Aurascope · spectral instrument

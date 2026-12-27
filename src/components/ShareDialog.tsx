@@ -326,7 +326,7 @@ export function ShareDialog({
             {/* Save to Farm */}
             {saved ? (
               <div className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-border/60 bg-background/30 h-11 text-sm text-foreground/85">
-                <BookmarkCheck className="h-4 w-4" /> Saved in Farm
+                <BookmarkCheck className="h-4 w-4" /> Saved in My Auras
               </div>
             ) : onSave ? (
               <button
@@ -335,7 +335,7 @@ export function ShareDialog({
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-2xl glass-strong h-11 text-sm hover:bg-foreground/[0.06] transition-colors"
               >
-                <Bookmark className="h-4 w-4" /> Save to Farm
+                <Bookmark className="h-4 w-4" /> Save to My Auras
               </button>
             ) : null}
 

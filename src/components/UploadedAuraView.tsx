@@ -340,7 +340,7 @@ export function UploadedAuraView({
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground press-depth sm:w-auto"
                 >
                   <Bookmark className="h-4 w-4" />
-                  {claiming ? "Saving…" : "Save Aura & Build AuraLink"}
+                  {claiming ? "Saving…" : "Save this Aura"}
                 </Link>
                 <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                   This Aura lives only on this device, for 72 hours. Save it to keep it and get a

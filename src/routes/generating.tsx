@@ -17,8 +17,8 @@ export const Route = createFileRoute("/generating")({
 const STEPS = [
   { label: "Reading your track's shape…", sub: "Frequency, key, and transient character" },
   { label: "Finding the color it lives in…", sub: "Mapping sound to hue and motion" },
-  { label: "Locking the signature…", sub: "One song, one canonical Aura" },
-  { label: "Revealing your Aura…", sub: "Deterministic — the same song, always" },
+  { label: "Locking the signature…", sub: "One song, one Aura" },
+  { label: "Revealing your Aura…", sub: "The same song and choices, the same look" },
 ];
 
 // Kept for old links only; new uploads go straight to their Aura.

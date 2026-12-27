@@ -176,7 +176,7 @@ export function AuraFarmCard({
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete this Aura from your Farm?</AlertDialogTitle>
+              <AlertDialogTitle>Delete this Aura from My Auras?</AlertDialogTitle>
               <AlertDialogDescription>
                 This only removes it from your local collection.
               </AlertDialogDescription>

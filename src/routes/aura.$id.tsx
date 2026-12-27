@@ -156,7 +156,7 @@ export const Route = createFileRoute("/aura/$id")({
           to="/create"
           className="mt-6 inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm bg-aura-gradient text-primary-foreground"
         >
-          Gain Aura <ArrowLeft className="h-4 w-4 rotate-180" />
+          Create an Aura <ArrowLeft className="h-4 w-4 rotate-180" />
         </Link>
       </div>
     </div>
@@ -1020,7 +1020,7 @@ function AuraPage() {
               className="col-span-2 sm:col-span-3 inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_40px_-10px_oklch(0.7_0.2_310/0.9)]"
             >
               <Bookmark className="h-4 w-4" />
-              {claiming ? "Saving…" : "Save Aura & Build AuraLink"}
+              {claiming ? "Saving…" : "Save this Aura"}
             </Link>
           ) : isOwner ? (
             <>
@@ -1036,20 +1036,20 @@ function AuraPage() {
                   onClick={handleSave}
                   className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_40px_-10px_oklch(0.7_0.2_310/0.9)]"
                 >
-                  <Bookmark className="h-4 w-4" /> Save Aura & Build AuraLink
+                  <Bookmark className="h-4 w-4" /> Save this Aura
                 </button>
               )}
               <button
                 onClick={() => setShareOpen(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium glass hover:bg-foreground/10 transition-colors"
               >
-                <Share2 className="h-4 w-4" /> Share AuraLink
+                <Share2 className="h-4 w-4" /> Share artist page
               </button>
               <button
                 onClick={() => setAuraShareOpen(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium glass hover:bg-foreground/10 transition-colors"
               >
-                <Sparkles className="h-4 w-4" /> Share Aura
+                <Sparkles className="h-4 w-4" /> Save artwork
               </button>
               {flags.enableStoryExport && (
               <button
