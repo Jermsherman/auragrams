@@ -217,6 +217,8 @@ function AuraPage() {
     const t = getTrack(id);
     setTrack(t ?? undefined);
     setSaved(isAuraSaved(id));
+    setOwnerUserId(null);
+    setArtistPageSlug(null);
 
     // Priority: local public URL → session blob (just uploaded) → legacy data URL → IDB guest blob
     if (t?.audioPublicUrl) {
@@ -383,7 +385,8 @@ function AuraPage() {
   useEffect(() => {
     let cancelled = false;
     setArtistPageSlug(null);
-    void findArtistPageSlugForAura({ auraId: id, ownerUserId: ownerUserId }).then((slug) => {
+    if (!ownerUserId) return;
+    void findArtistPageSlugForAura({ auraId: id, ownerUserId }).then((slug) => {
       if (!cancelled) setArtistPageSlug(slug);
     });
     return () => {
@@ -634,6 +637,7 @@ function AuraPage() {
               shareUrl={url}
               auraStatus={auraStatus}
               artistPageSlug={artistPageSlug}
+              isOwner={isOwner}
               currentTimeSec={playbackTime}
               durationSec={playbackDuration || track.audioDurationSeconds || 0}
               onChooseAudience={

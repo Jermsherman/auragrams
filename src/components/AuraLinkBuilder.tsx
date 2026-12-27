@@ -34,6 +34,7 @@ import {
   THEME_LIST,
   DEFAULT_CUSTOM_THEME,
   DEFAULT_SECTION_ORDER,
+  LINKS_FIRST_SECTION_ORDER,
   FONT_PAIRS,
   resolveTheme,
   slugify,
@@ -179,7 +180,7 @@ export function AuraLinkBuilder() {
     decorations?: AuraLinkDecorations;
     background?: AuraLinkBackground;
     sectionOrder?: AuraLinkSectionKey[];
-  }>({});
+  }>({ sectionOrder: [...DEFAULT_SECTION_ORDER] });
   /** When set, the page palette follows this Aura live (theme mode "auraMatch"). */
   const [auraMatchId, setAuraMatchId] = useState<string | undefined>(undefined);
   const themeValue: AuraLinkTheme = auraMatchId
@@ -1871,7 +1872,12 @@ export function AuraLinkBuilder() {
                   </div>
                   <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground/80 px-1 mb-2">Section order</div>
                   <div className="space-y-1.5">
-                    {(themeExtras.sectionOrder ?? DEFAULT_SECTION_ORDER).map((k, i, arr) => (
+                    {(themeExtras.sectionOrder?.length
+                      ? themeExtras.sectionOrder
+                      : editingId
+                        ? LINKS_FIRST_SECTION_ORDER
+                        : DEFAULT_SECTION_ORDER
+                    ).map((k, i, arr) => (
                       <div key={k} className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/30 px-3 py-2">
                         <span className="text-xs text-muted-foreground w-6">{i + 1}.</span>
                         <span className="flex-1 text-sm capitalize">{k}</span>

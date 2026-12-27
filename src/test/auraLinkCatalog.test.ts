@@ -30,6 +30,7 @@ function page(over: Partial<AuraLinkPage> = {}): AuraLinkPage {
     customLinks: [],
     theme: "midnight",
     visibility: "public",
+    userId: "artist-1",
     ...over,
   };
 }
@@ -54,14 +55,16 @@ function aura(id: string, over: Partial<SavedAura> = {}): SavedAura {
 }
 
 describe("AuraLink catalog helpers", () => {
-  it("defaults to music-first section order", () => {
+  it("defaults new pages to music-first and legacy pages to links-first", () => {
     expect(DEFAULT_SECTION_ORDER.indexOf("auras")).toBeLessThan(
       DEFAULT_SECTION_ORDER.indexOf("streaming"),
     );
-    expect(resolveSectionOrder("midnight")).toEqual(DEFAULT_SECTION_ORDER);
-    expect(isMusicFirstSectionOrder(undefined)).toBe(true);
+    expect(resolveSectionOrder("midnight")).toEqual(LINKS_FIRST_SECTION_ORDER);
+    expect(isMusicFirstSectionOrder(undefined)).toBe(false);
+    expect(isMusicFirstSectionOrder(DEFAULT_SECTION_ORDER)).toBe(true);
     expect(isMusicFirstSectionOrder(LINKS_FIRST_SECTION_ORDER)).toBe(false);
     expect(sectionOrderForMusicFirst(false)).toEqual(LINKS_FIRST_SECTION_ORDER);
+    expect(sectionOrderForMusicFirst(true)).toEqual(DEFAULT_SECTION_ORDER);
   });
 
   it("keeps a featured hero even when the catalog has two or more songs", () => {
@@ -87,7 +90,17 @@ describe("AuraLink catalog helpers", () => {
       handleSlug: "hidden",
     });
     const newerPublic = page({ id: "new", updatedAt: 20, visibility: "public", handleSlug: "new" });
-    expect(pickPrimaryPublicAuraLink([older, newerUnlisted, newerPublic])?.id).toBe("new");
+    expect(pickPrimaryPublicAuraLink([older, newerUnlisted, newerPublic], "artist-1")?.id).toBe("new");
+  });
+
+  it("does not pick an unlisted-only AuraLink as the public artist page", () => {
+    const unlisted = page({
+      id: "hidden",
+      visibility: "unlisted",
+      handleSlug: "hidden",
+      updatedAt: 40,
+    });
+    expect(pickPrimaryPublicAuraLink([unlisted], "artist-1")).toBeNull();
   });
 
   it("makes fan preview eligibility match signed-out AuraLink songs", () => {

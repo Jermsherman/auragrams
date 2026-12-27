@@ -11,18 +11,25 @@ import {
   type AuraLinkThemePreset,
 } from "./auralink";
 import type { SavedAura } from "./farm";
+import { selectConfirmedPublicArtistPage } from "./publicArtistPage";
+
+export function savedSectionOrder(
+  theme: AuraLinkPage["theme"] | undefined,
+): AuraLinkSectionKey[] | null {
+  if (theme && typeof theme !== "string" && theme.sectionOrder?.length) {
+    return theme.sectionOrder;
+  }
+  return null;
+}
 
 export function resolveSectionOrder(
   theme: AuraLinkPage["theme"] | undefined,
 ): AuraLinkSectionKey[] {
-  if (theme && typeof theme !== "string" && theme.sectionOrder?.length) {
-    return theme.sectionOrder;
-  }
-  return DEFAULT_SECTION_ORDER;
+  return savedSectionOrder(theme) ?? [...LINKS_FIRST_SECTION_ORDER];
 }
 
 export function isMusicFirstSectionOrder(order: AuraLinkSectionKey[] | undefined): boolean {
-  const resolved = order?.length ? order : DEFAULT_SECTION_ORDER;
+  const resolved = order?.length ? order : LINKS_FIRST_SECTION_ORDER;
   const auras = resolved.indexOf("auras");
   const streaming = resolved.indexOf("streaming");
   const custom = resolved.indexOf("custom");
@@ -75,14 +82,16 @@ export function hasDistinctProfileImage(url: string | undefined | null): boolean
   return Boolean(url && url.trim());
 }
 
-export function pickPrimaryPublicAuraLink(pages: AuraLinkPage[]): AuraLinkPage | null {
-  const published = pages.filter(
-    (page) => page.visibility === "public" || page.visibility === "unlisted",
-  );
-  if (!published.length) return null;
-  const publicPages = published.filter((page) => page.visibility === "public");
-  const pool = publicPages.length ? publicPages : published;
-  return [...pool].sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+export function pickPrimaryPublicAuraLink(
+  pages: AuraLinkPage[],
+  ownerUserId?: string | null,
+): AuraLinkPage | null {
+  const owner =
+    ownerUserId ??
+    pages.find((page) => typeof page.userId === "string" && page.userId)?.userId ??
+    null;
+  if (!owner) return null;
+  return selectConfirmedPublicArtistPage(pages, owner);
 }
 
 export function fanPreviewSongSet(

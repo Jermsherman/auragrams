@@ -1,4 +1,4 @@
-// Song-page share hub: Share song, Artist page, Send this part, and Save artwork.
+// Song-page share hub: Copy song link, Share artist page, Share from a timestamp, Save artwork.
 // Drafts never expose a fan song URL. Timestamp links start the full track.
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -35,6 +35,7 @@ type Props = {
   shareUrl?: string | null;
   auraStatus?: AuraStatus | null;
   artistPageSlug?: string | null;
+  isOwner?: boolean;
   currentTimeSec?: number;
   durationSec?: number;
   onChooseAudience?: () => void;
@@ -48,6 +49,7 @@ export function AuraShareDialog({
   shareUrl,
   auraStatus,
   artistPageSlug = null,
+  isOwner = false,
   currentTimeSec = 0,
   durationSec = 0,
   onChooseAudience,
@@ -76,6 +78,8 @@ export function AuraShareDialog({
   const artistUrl = artistPageSlug
     ? `${typeof window !== "undefined" ? window.location.origin : ""}${artistPagePath(artistPageSlug)}`
     : null;
+  const showArtistShare = Boolean(artistUrl) || isOwner;
+  const momentLabel = `Share from ${formatSongClock(momentSec)}`;
   const momentUrl = timestampSongShareUrl({
     auraId: track.id,
     seconds: momentSec,
@@ -180,7 +184,11 @@ export function AuraShareDialog({
   const cardH = variant === "story" ? 1920 : 1080;
   const selectedAction: ShareAction = !canShareSong && (action === "song" || action === "moment")
     ? "artwork"
-    : action;
+    : action === "artist" && !showArtistShare
+      ? canShareSong
+        ? "song"
+        : "artwork"
+      : action;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -195,6 +203,17 @@ export function AuraShareDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {!canShareSong && onChooseAudience && (
+          <button
+            type="button"
+            data-testid="choose-audience"
+            onClick={onChooseAudience}
+            className="mt-1 w-full inline-flex items-center justify-center rounded-2xl bg-aura-gradient h-11 text-sm font-medium text-primary-foreground"
+          >
+            Choose audience
+          </button>
+        )}
+
         <div
           className="mt-1 grid grid-cols-1 gap-2 overflow-y-auto min-h-0 min-[360px]:grid-cols-2"
           data-testid="share-actions"
@@ -204,25 +223,27 @@ export function AuraShareDialog({
               testId="share-action-song"
               active={selectedAction === "song"}
               icon={<Share2 className="h-4 w-4" />}
-              label="Share song"
+              label="Copy song link"
               hint="Copy the song link"
               onClick={() => setAction("song")}
             />
           )}
-          <ActionButton
-            testId="share-action-artist"
-            active={selectedAction === "artist"}
-            icon={<Link2 className="h-4 w-4" />}
-            label="Artist page"
-            hint="Share the AuraLink"
-            onClick={() => setAction("artist")}
-          />
+          {showArtistShare && (
+            <ActionButton
+              testId="share-action-artist"
+              active={selectedAction === "artist"}
+              icon={<Link2 className="h-4 w-4" />}
+              label={artistUrl ? "Share artist page" : "Create artist page"}
+              hint={artistUrl ? "Share the AuraLink" : "Publish an artist page"}
+              onClick={() => setAction("artist")}
+            />
+          )}
           {canShareSong && (
             <ActionButton
               testId="share-action-moment"
               active={selectedAction === "moment"}
               icon={<Clock className="h-4 w-4" />}
-              label="Send this part"
+              label={momentLabel}
               hint="Timestamp link"
               onClick={() => setAction("moment")}
             />
@@ -242,6 +263,9 @@ export function AuraShareDialog({
             <div className="space-y-3" data-testid="share-song-panel">
               <p className="text-sm text-muted-foreground">
                 Share the song page. This is the full track link, not the artist page.
+              </p>
+              <p className="text-sm text-foreground" data-testid="listener-link-note">
+                Anyone with this link can hear the full song.
               </p>
               <div
                 className="flex items-center gap-2 rounded-2xl border border-border/70 bg-background/40 p-2 pl-3 min-w-0"
@@ -288,9 +312,22 @@ export function AuraShareDialog({
                     Open artist page
                   </a>
                 </div>
+              ) : isOwner ? (
+                <div className="space-y-2" data-testid="artist-page-missing">
+                  <p className="text-sm text-muted-foreground">
+                    No public artist page is published yet.
+                  </p>
+                  <a
+                    href="/auralink/create"
+                    className="inline-flex h-10 items-center rounded-full bg-aura-gradient px-4 text-xs font-medium text-primary-foreground"
+                    data-testid="create-artist-page"
+                  >
+                    Create artist page
+                  </a>
+                </div>
               ) : (
                 <p className="text-sm text-muted-foreground" data-testid="artist-page-missing">
-                  No artist page is published for this song yet.
+                  No public artist page is published for this song yet.
                 </p>
               )}
             </div>
@@ -303,6 +340,9 @@ export function AuraShareDialog({
               </p>
               <p className="text-xs text-muted-foreground" data-testid="timestamp-explanation">
                 {timestampLinkExplanation(momentSec)}
+              </p>
+              <p className="text-sm text-foreground" data-testid="listener-link-note-moment">
+                Anyone with this link can hear the full song.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -347,7 +387,7 @@ export function AuraShareDialog({
                     onClick={() => copyText(momentUrl, "Timestamp link copied.")}
                     className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aura-gradient px-4 text-xs font-medium text-primary-foreground"
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy timestamp link
+                    <Copy className="h-3.5 w-3.5" /> {momentLabel}
                   </button>
                 </div>
               )}
@@ -451,16 +491,6 @@ export function AuraShareDialog({
               <p className="text-xs text-muted-foreground" data-testid="draft-share-private">
                 This song is private until its audience is confirmed. Fans cannot open a song link yet.
               </p>
-              {onChooseAudience && (
-                <button
-                  type="button"
-                  data-testid="choose-audience"
-                  onClick={onChooseAudience}
-                  className="w-full inline-flex items-center justify-center rounded-2xl bg-aura-gradient h-11 text-sm font-medium text-primary-foreground"
-                >
-                  Choose audience
-                </button>
-              )}
             </div>
           )}
         </div>

@@ -101,9 +101,9 @@ describe("uploaded song result view", () => {
     );
 
     expect(screen.getByTestId("result-core").textContent).toMatch(/Cube/);
-    expect(screen.getByTestId("recording-measurements")).toBeTruthy();
-    expect(screen.getByTestId("editable-styling")).toBeTruthy();
-    expect(screen.getByTestId("approved-public-words")).toBeTruthy();
+    expect(screen.getByTestId("recording-measurements")).toHaveTextContent("Track details");
+    expect(screen.getByTestId("editable-styling")).toHaveTextContent("Aura style");
+    expect(screen.getByTestId("approved-public-words")).toHaveTextContent("Moods & artist note");
     expect(screen.getByTestId("styling-core").textContent).toBe("Cube");
     expect(screen.getByTestId("public-moods").textContent).toMatch(/Warm/);
     expect(container.textContent).not.toMatch(/energy rating|energy score/i);
@@ -113,7 +113,7 @@ describe("uploaded song result view", () => {
 });
 
 describe("separated share actions", () => {
-  it("shows Share song, Artist page, Send this part, and Save artwork for a published song", async () => {
+  it("shows Copy song link, Share artist page, Share from 0:12, and Save artwork for a published song", async () => {
     const user = userEvent.setup();
     render(
       <AuraShareDialog
@@ -128,10 +128,13 @@ describe("separated share actions", () => {
       />,
     );
 
-    expect(screen.getByTestId("share-action-song")).toBeTruthy();
-    expect(screen.getByTestId("share-action-artist")).toBeTruthy();
-    expect(screen.getByTestId("share-action-moment")).toBeTruthy();
-    expect(screen.getByTestId("share-action-artwork")).toBeTruthy();
+    expect(screen.getByTestId("share-action-song")).toHaveTextContent("Copy song link");
+    expect(screen.getByTestId("share-action-artist")).toHaveTextContent("Share artist page");
+    expect(screen.getByTestId("share-action-moment")).toHaveTextContent("Share from 0:12");
+    expect(screen.getByTestId("share-action-artwork")).toHaveTextContent("Save artwork");
+    expect(screen.getByTestId("listener-link-note").textContent).toBe(
+      "Anyone with this link can hear the full song.",
+    );
 
     await user.click(screen.getByTestId("share-action-moment"));
     expect(screen.getByTestId("timestamp-vs-excerpt").textContent).toBe(excerptDistinctionCopy());
@@ -139,6 +142,36 @@ describe("separated share actions", () => {
     expect(screen.getByTestId("moment-share-url").textContent).toContain("?t=12");
     expect(screen.getByTestId("moment-preview").textContent).toMatch(/full track at 0:12/);
     expect(timestampSongShareUrl({ auraId: track.id, seconds: 12, status: "public" })).toContain("?t=12");
+  });
+
+  it("hides fan Share artist page when no public page exists and offers Create artist page to the owner", () => {
+    const { rerender } = render(
+      <AuraShareDialog
+        track={track}
+        shareUrl="https://auragram.example/aura/aura-song-1"
+        auraStatus="public"
+        artistPageSlug={null}
+        isOwner={false}
+        currentTimeSec={38}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("share-action-artist")).toBeNull();
+
+    rerender(
+      <AuraShareDialog
+        track={track}
+        shareUrl="https://auragram.example/aura/aura-song-1"
+        auraStatus="public"
+        artistPageSlug={null}
+        isOwner
+        currentTimeSec={38}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("share-action-artist")).toHaveTextContent("Create artist page");
   });
 
   it("hides song and timestamp links for drafts and keeps artwork free of a fan URL", async () => {
@@ -149,6 +182,7 @@ describe("separated share actions", () => {
         shareUrl="https://auragram.example/aura/aura-song-1"
         auraStatus="draft"
         artistPageSlug="night-drive"
+        isOwner
         currentTimeSec={12}
         open
         onOpenChange={() => {}}
@@ -160,6 +194,7 @@ describe("separated share actions", () => {
     expect(screen.queryByTestId("share-action-moment")).toBeNull();
     expect(screen.getByTestId("share-action-artist")).toBeTruthy();
     expect(screen.getByTestId("share-action-artwork")).toBeTruthy();
+    expect(screen.getByTestId("choose-audience")).toHaveTextContent("Choose audience");
     expect(screen.getByTestId("draft-share-private")).toBeTruthy();
     expect(screen.queryByTestId("fan-share-url")).toBeNull();
     expect(container.textContent).not.toContain("/aura/aura-song-1");

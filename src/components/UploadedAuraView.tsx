@@ -177,22 +177,28 @@ export function UploadedAuraView({
   useEffect(() => {
     if (cuedRef.current) return;
     if (startAtSec == null || !audioUrl) return;
-    const duration = durationSec || identity?.durationSec || track.audioDurationSeconds || 0;
-    if (!duration) return;
-    const cue = clampSongTimestamp(startAtSec, duration);
+    let cancelled = false;
     const apply = () => {
-      if (!deckRef.current) return false;
+      if (cancelled || cuedRef.current || !deckRef.current) return false;
+      const duration = deckRef.current.getDuration();
+      if (!(duration > 0)) return false;
+      const cue = clampSongTimestamp(startAtSec, duration);
       deckRef.current.seekTo(cue, false);
+      const reached = deckRef.current.getCurrentTime();
+      if (Math.abs(reached - cue) > 1) return false;
       cuedRef.current = true;
       setCuedAt(cue);
       return true;
     };
     if (apply()) return;
-    const timer = window.setTimeout(() => {
-      apply();
+    const timer = window.setInterval(() => {
+      if (apply()) window.clearInterval(timer);
     }, 50);
-    return () => window.clearTimeout(timer);
-  }, [startAtSec, audioUrl, durationSec, identity?.durationSec, track.audioDurationSeconds]);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [startAtSec, audioUrl, durationSec, track.id]);
 
   return (
     <div
@@ -393,13 +399,13 @@ export function UploadedAuraView({
 
         <div className="mx-auto w-full max-w-2xl space-y-8 pb-14">
           <section
-            aria-label="Recording measurements"
+            aria-label="Track details"
             className="space-y-3 rounded-2xl glass px-5 py-4"
             data-testid="recording-measurements"
           >
             <div>
               <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
-                Recording measurements
+                Track details
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Read-only facts from the audio. These are not styling choices.
@@ -439,14 +445,14 @@ export function UploadedAuraView({
                   {measurements.durationLabel ?? "Not measured"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                  Frequency balance
-                </dt>
-                <dd className="mt-1 text-foreground/90">
-                  {measurements.frequencyBalance ?? "Not measured"}
-                </dd>
-              </div>
+              {measurements.frequencyBalance && (
+                <div>
+                  <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                    Frequency balance
+                  </dt>
+                  <dd className="mt-1 text-foreground/90">{measurements.frequencyBalance}</dd>
+                </div>
+              )}
             </dl>
             {facts.length > 0 && (
               <p className="text-xs text-muted-foreground">Tempo and key are estimated from the recording.</p>
@@ -454,14 +460,14 @@ export function UploadedAuraView({
           </section>
 
           <section
-            aria-label="Editable styling"
+            aria-label="Aura style"
             className="space-y-3 rounded-2xl glass px-5 py-4"
             data-testid="editable-styling"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
-                  Editable styling
+                  Aura style
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Your visual choices. Re-reading the song never overwrites them.
@@ -501,13 +507,13 @@ export function UploadedAuraView({
           </section>
 
           <section
-            aria-label="Approved public words"
+            aria-label="Moods & artist note"
             className="space-y-3 rounded-2xl glass px-5 py-4"
             data-testid="approved-public-words"
           >
             <div>
               <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
-                Approved public words
+                Moods & artist note
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Accepted moods and the artist note, separate from recording facts.

@@ -612,14 +612,15 @@ function CreatePage() {
         tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
         audioIdentity: audioId,
         densityScore: features?.densityScore,
-        soundMeasurements: features
-          ? {
-              bass: features.bands.bass,
-              mid: features.bands.mid,
-              treble: features.bands.treble,
-              brightness: features.brightness,
-            }
-          : undefined,
+        soundMeasurements:
+          features && features.frequencyBalanceRepresentative
+            ? {
+                bass: features.bands.bass,
+                mid: features.bands.mid,
+                treble: features.bands.treble,
+                brightness: features.brightness,
+              }
+            : undefined,
       };
       if (!audio) return;
       const audioUrl = URL.createObjectURL(audio);

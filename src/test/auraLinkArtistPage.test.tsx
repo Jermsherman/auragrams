@@ -88,7 +88,12 @@ function mixedPage(over: Partial<AuraLinkPage> = {}): AuraLinkPage {
     ],
     socialLinks: [],
     customLinks: [],
-    theme: "midnight",
+    theme: {
+      name: "midnight",
+      mode: "preset",
+      preset: "midnight",
+      sectionOrder: ["profile", "socials", "auras", "streaming", "custom"],
+    },
     visibility: "public",
     ...over,
   };
@@ -124,7 +129,7 @@ describe("public AuraLink artist page", () => {
     expect(screen.getByTestId("featured-hero").getAttribute("data-core-shape")).toBe("cube");
   });
 
-  it("renders music above secondary external links by default", () => {
+  it("renders music above secondary external links when music-first is saved", () => {
     render(
       <AuraLinkView
         page={mixedPage()}
@@ -135,6 +140,19 @@ describe("public AuraLink artist page", () => {
     const catalog = screen.getByTestId("section-auras");
     const links = screen.getByTestId("section-streaming");
     expect(catalog.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps legacy pages without sectionOrder on links-first layout", () => {
+    render(
+      <AuraLinkView
+        page={mixedPage({ theme: "midnight" })}
+        auras={[song("song-1"), song("song-2")]}
+        showLogo={false}
+      />,
+    );
+    const catalog = screen.getByTestId("section-auras");
+    const links = screen.getByTestId("section-streaming");
+    expect(links.compareDocumentPosition(catalog) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("still renders links-only AuraLinks cleanly", () => {

@@ -102,6 +102,15 @@ export function AudioUploadPlayer({
   const loopingRef = useRef(false);
   passageRef.current = passage;
   loopingRef.current = looping;
+  const onPlayingChangeRef = useRef(onPlayingChange);
+  const onDurationRef = useRef(onDuration);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+  const onPlaybackErrorRef = useRef(onPlaybackError);
+  onPlayingChangeRef.current = onPlayingChange;
+  onDurationRef.current = onDuration;
+  onTimeUpdateRef.current = onTimeUpdate;
+  onPlaybackErrorRef.current = onPlaybackError;
+  const loadedSrcRef = useRef<string | null>(null);
 
   // --- Web Audio graph (built lazily on first Play) ---
   const ctxRef = useRef<AudioContext | null>(null);
@@ -141,25 +150,25 @@ export function AudioUploadPlayer({
     const onLoadedMetadata = () => {
       const d = isFinite(a.duration) ? a.duration : 0;
       setDuration(d);
-      if (d) onDuration?.(d);
+      if (d) onDurationRef.current?.(d);
     };
     const handleTimeUpdate = () => {
       setTime(a.currentTime);
-      onTimeUpdate?.(a.currentTime);
+      onTimeUpdateRef.current?.(a.currentTime);
     };
     const onPlay = () => {
       setPlaying(true);
-      onPlayingChange?.(true);
+      onPlayingChangeRef.current?.(true);
     };
     const onStop = () => {
       setPlaying(false);
-      onPlayingChange?.(false);
+      onPlayingChangeRef.current?.(false);
     };
     const onErr = () => {
       const err = a.error;
       setLastError("This track could not be played. Try again in a moment.");
       console.error("[AudioUploadPlayer] Audio error:", err?.code, err?.message);
-      onPlaybackError?.();
+      onPlaybackErrorRef.current?.();
     };
     a.addEventListener("loadedmetadata", onLoadedMetadata);
     a.addEventListener("durationchange", onLoadedMetadata);
@@ -168,11 +177,15 @@ export function AudioUploadPlayer({
     a.addEventListener("pause", onStop);
     a.addEventListener("ended", onStop);
     a.addEventListener("error", onErr);
-    try {
-      a.load();
-    } catch {
-      /* ignore */
+    if (loadedSrcRef.current !== src) {
+      loadedSrcRef.current = src;
+      try {
+        a.load();
+      } catch {
+        /* ignore */
+      }
     }
+    if (isFinite(a.duration) && a.duration > 0) onLoadedMetadata();
     return () => {
       a.removeEventListener("loadedmetadata", onLoadedMetadata);
       a.removeEventListener("durationchange", onLoadedMetadata);
@@ -182,7 +195,7 @@ export function AudioUploadPlayer({
       a.removeEventListener("ended", onStop);
       a.removeEventListener("error", onErr);
     };
-  }, [src, onPlayingChange, onDuration, onTimeUpdate, onPlaybackError]);
+  }, [src]);
 
   // While playing: a smooth playhead, and the loop of the pinned passage.
   useEffect(() => {
@@ -196,9 +209,9 @@ export function AudioUploadPlayer({
         if (to !== null) a.currentTime = to;
       }
       setTime(a.currentTime);
-      onTimeUpdate?.(a.currentTime);
+      onTimeUpdateRef.current?.(a.currentTime);
     }, 20);
-  }, [playing, onTimeUpdate]);
+  }, [playing]);
 
   const ensureGraph = useCallback(() => {
     const a = audioRef.current;
@@ -262,17 +275,19 @@ export function AudioUploadPlayer({
     (seconds: number, andPlay = false) => {
       const a = audioRef.current;
       if (!a) return;
-      const max = isFinite(a.duration) ? a.duration : duration;
-      const t = Math.max(0, Math.min(max || 0, seconds));
+      const mediaDuration = isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+      const max = mediaDuration || duration;
+      if (!(max > 0)) return;
+      const t = Math.max(0, Math.min(max, seconds));
       // Seeking away from a looping passage ends the loop; the pin stays.
       const p = passageRef.current;
       if (p && loopingRef.current && leavesPassage(t, p)) setLooping(false);
       a.currentTime = t;
       setTime(t);
-      onTimeUpdate?.(t);
+      onTimeUpdateRef.current?.(t);
       if (andPlay && a.paused) void play();
     },
-    [duration, play, onTimeUpdate],
+    [duration, play],
   );
 
   useImperativeHandle(

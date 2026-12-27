@@ -53,25 +53,6 @@ export async function findArtistPageSlugForAura(opts: {
   auraId: string;
   ownerUserId?: string | null;
 }): Promise<string | null> {
-  try {
-    const { supabase } = await import("@/integrations/supabase/client");
-    let query = supabase.from("auralinks").select("slug, selected_aura_ids, visibility, user_id");
-    if (opts.ownerUserId) query = query.eq("user_id", opts.ownerUserId);
-    const { data, error } = await query;
-    if (error || !data) return null;
-    const rows = data as Array<{
-      slug?: string;
-      selected_aura_ids?: unknown;
-      visibility?: string;
-    }>;
-    const match = rows.find((row) => {
-      const ids = Array.isArray(row.selected_aura_ids) ? row.selected_aura_ids : [];
-      return typeof row.slug === "string" && row.slug && ids.includes(opts.auraId);
-    });
-    if (match?.slug) return match.slug;
-    const first = rows.find((row) => typeof row.slug === "string" && row.slug);
-    return first?.slug ?? null;
-  } catch {
-    return null;
-  }
+  const { resolvePublicArtistPageSlugForAura } = await import("./publicArtistPage");
+  return resolvePublicArtistPageSlugForAura(opts);
 }

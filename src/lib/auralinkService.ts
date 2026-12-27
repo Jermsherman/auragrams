@@ -131,17 +131,24 @@ export async function getAuraLinkBySlug(slug: string): Promise<AuraLinkPage | nu
   return data ? rowToPage(data as Row) : null;
 }
 
-/** Newest published AuraLink for an artist profile. Public pages win over unlisted. */
+/** Newest confirmed public AuraLink for an artist. Unlisted pages stay on /l/$slug only. */
 export async function getPrimaryPublicAuraLinkForUser(
   profileId: string,
 ): Promise<AuraLinkPage | null> {
+  if (!profileId) return null;
   const { data, error } = await supabase
     .from("auralinks")
     .select("*")
     .eq("user_id", profileId)
-    .order("updated_at", { ascending: false });
+    .eq("visibility", "public")
+    .order("updated_at", { ascending: false })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
   if (error || !data) return null;
-  return pickPrimaryPublicAuraLink((data as Row[]).map(rowToPage));
+  const pages = (data as Row[])
+    .map(rowToPage)
+    .filter((page) => page.userId === profileId && page.visibility === "public");
+  return pickPrimaryPublicAuraLink(pages, profileId);
 }
 
 /** Public/unlisted Auras for a published AuraLink. Private storage paths stay off the payload. */
