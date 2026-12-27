@@ -32,6 +32,9 @@ import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
 import { normalizeCoreShape } from "@/lib/coreShape";
 import { persistReturnPath } from "@/lib/authReturnPath";
+import { InfluenceAuraDialog } from "@/components/InfluenceAuraDialog";
+import { parseSongTimestampSeconds, resolveSongTimestamp } from "@/lib/songTimestamp";
+import { findArtistPageSlugForAura } from "@/lib/songShare";
 import {
   claimGuestAura,
   guestClaimReturnPath,
@@ -75,10 +78,14 @@ import {
 export const Route = createFileRoute("/aura/$id")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { claim?: "1"; reveal?: "1" } => ({
-    ...(s.claim === "1" || s.claim === 1 ? { claim: "1" as const } : {}),
-    ...(s.reveal === "1" || s.reveal === 1 ? { reveal: "1" as const } : {}),
-  }),
+  ): { claim?: "1"; reveal?: "1"; t?: number } => {
+    const t = parseSongTimestampSeconds(s.t);
+    return {
+      ...(s.claim === "1" || s.claim === 1 ? { claim: "1" as const } : {}),
+      ...(s.reveal === "1" || s.reveal === 1 ? { reveal: "1" as const } : {}),
+      ...(t != null ? { t } : {}),
+    };
+  },
   loader: async ({ params }) => {
     // Best-effort SSR meta — never throws so guest/local-only Auras still render.
     try {
@@ -158,7 +165,7 @@ export const Route = createFileRoute("/aura/$id")({
 
 function AuraPage() {
   const { id } = Route.useParams();
-  const { claim, reveal } = Route.useSearch();
+  const { claim, reveal, t: timestampQuery } = Route.useSearch();
   const nav = useNavigate();
   const { profile, user } = useAuth();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -176,6 +183,10 @@ function AuraPage() {
   const [storyOpen, setStoryOpen] = useState(false);
   const [auracleOpen, setAuracleOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [influenceOpen, setInfluenceOpen] = useState(false);
+  const [playbackTime, setPlaybackTime] = useState(0);
+  const [playbackDuration, setPlaybackDuration] = useState(0);
+  const [artistPageSlug, setArtistPageSlug] = useState<string | null>(null);
   const [insight, setInsight] = useState<AuraInsight | null>(null);
   const [insightState, setInsightState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
   // Tempo, key and contour re-read from the audio for Auras without an identity.
@@ -190,7 +201,10 @@ function AuraPage() {
       nav({
         to: "/aura/$id",
         params: { id },
-        search: claim ? { claim } : {},
+        search: {
+          ...(claim ? { claim } : {}),
+          ...(timestampQuery != null ? { t: timestampQuery } : {}),
+        },
         replace: true,
       });
     }
@@ -252,6 +266,7 @@ function AuraPage() {
           keyConfidence?: number;
           keyDetected?: boolean | null;
           coreShape?: unknown;
+          soundMeasurements?: Track["soundMeasurements"];
         };
         const uploaded = auraHasUploadedAudio(row);
         const ownerPath = publicSafeAudioStoragePath(row, profile?.id);
@@ -285,14 +300,26 @@ function AuraPage() {
         const cloudIdentity = isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined;
         const cloudNote = extra.songNote || undefined;
         const cloudShape = visual.coreShape ?? extra.coreShape;
-        if (t && ((cloudIdentity && !t.audioIdentity) || (cloudNote && cloudNote !== t.songNote) || cloudShape)) {
+        if (
+          t &&
+          ((cloudIdentity && !t.audioIdentity) ||
+            (cloudNote && cloudNote !== t.songNote) ||
+            cloudShape ||
+            extra.soundMeasurements)
+        ) {
           setTrack((prev) =>
             prev
               ? {
                   ...prev,
                   audioIdentity: prev.audioIdentity ?? cloudIdentity,
                   songNote: cloudNote ?? prev.songNote,
+                  // Keep published Core, moods, palette, and artwork if analysis re-runs.
                   coreShape: prev.coreShape ?? normalizeCoreShape(cloudShape),
+                  moods: prev.moods?.length ? prev.moods : prev.moods,
+                  colors: prev.colors ?? prev.colors,
+                  palette: prev.palette,
+                  bands: prev.bands ?? prev.bands,
+                  soundMeasurements: prev.soundMeasurements ?? extra.soundMeasurements ?? undefined,
                 }
               : prev,
           );
@@ -334,6 +361,7 @@ function AuraPage() {
             vibeDescription: row.vibe_description ?? undefined,
             visibilityMode: row.visibility_mode,
             coreShape: normalizeCoreShape(visual.coreShape ?? extra.coreShape),
+            soundMeasurements: extra.soundMeasurements ?? undefined,
           } as Track;
           setTrack(shell);
         }
@@ -351,6 +379,17 @@ function AuraPage() {
   useEffect(() => {
     setPendingId(getPendingAura()?.id ?? null);
   }, [id, user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setArtistPageSlug(null);
+    void findArtistPageSlugForAura({ auraId: id, ownerUserId: ownerUserId }).then((slug) => {
+      if (!cancelled) setArtistPageSlug(slug);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, ownerUserId]);
 
   // Load the saved insight. Uploaded tracks are described only by their own
   // audio and their creator, so nothing is generated for them here.
@@ -594,6 +633,17 @@ function AuraPage() {
               }
               shareUrl={url}
               auraStatus={auraStatus}
+              artistPageSlug={artistPageSlug}
+              currentTimeSec={playbackTime}
+              durationSec={playbackDuration || track.audioDurationSeconds || 0}
+              onChooseAudience={
+                isOwner && auraStatus === "draft"
+                  ? () => {
+                      setAuraShareOpen(false);
+                      setShareOpen(true);
+                    }
+                  : undefined
+              }
               open={auraShareOpen}
               onOpenChange={setAuraShareOpen}
             />
@@ -666,8 +716,17 @@ function AuraPage() {
         canEditNote={isOwner || isGuestCreator}
         onSaveNote={saveNote}
         onSave={handleSave}
-        onShare={() => setShareOpen(true)}
+        onShare={() => setAuraShareOpen(true)}
         onShareCard={() => setAuraShareOpen(true)}
+        onEditStyling={() => setInfluenceOpen(true)}
+        startAtSec={resolveSongTimestamp(
+          timestampQuery,
+          playbackDuration || track.audioDurationSeconds || track.audioIdentity?.durationSec,
+        )}
+        onPlaybackTime={(seconds, duration) => {
+          setPlaybackTime(seconds);
+          if (duration) setPlaybackDuration(duration);
+        }}
         onShuffle={
           track.colors
             ? () => {
@@ -722,6 +781,12 @@ function AuraPage() {
               onArtworkExport={() => setAuraShareOpen(true)}
             />
             {dialogs}
+            <InfluenceAuraDialog
+              track={track}
+              open={influenceOpen}
+              onOpenChange={setInfluenceOpen}
+              onApplied={(next) => setTrack(next)}
+            />
           </>
         }
       />
