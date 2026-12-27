@@ -9,6 +9,7 @@ import type { AuraPalette, PaletteKey } from "@/lib/aura";
 import { PALETTES } from "@/lib/aura";
 import type { AuraInsight } from "@/lib/auraInsight";
 import { isFanShareableStatus } from "@/lib/auraShare";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 
 export type ShareVariant = "story" | "square";
 
@@ -24,6 +25,7 @@ type Props = {
   insight?: AuraInsight | null;
   shareUrl?: string | null;
   auraStatus?: import("@/lib/auraStatus").AuraStatus | null;
+  coreShape?: CoreShape | unknown;
 };
 
 function trimStory(s: string, max: number): string {
@@ -32,7 +34,7 @@ function trimStory(s: string, max: number): string {
 }
 
 export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShareCard(
-  { variant, auraName, trackTitle, artist, palette, colors, traits, story, shareUrl, auraStatus },
+  { variant, auraName, trackTitle, artist, palette, colors, traits, story, shareUrl, auraStatus, coreShape },
   ref,
 ) {
   const p = PALETTES[palette];
@@ -105,7 +107,7 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
         }}
       >
         <Aurascope
-          aura={{ palette, colors, auraName, artistName: artist }}
+          aura={{ palette, colors, auraName, artistName: artist, coreShape: normalizeCoreShape(coreShape) }}
           size="large"
           mode="minimal"
           showLabel={false}

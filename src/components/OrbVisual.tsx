@@ -5,6 +5,9 @@ import { bandGain, resolveBands, type BandKey, type BandsConfig } from "@/lib/au
 import type { AuraEffect } from "@/lib/auraEffects";
 import { subscribeFrame } from "@/lib/rafTicker";
 import { bandBinRanges, bandLevels, type AudioMetrics, type BandRanges } from "@/lib/audioBands";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import { CoreMeshView } from "./CoreMeshView";
+import { CoreArtwork } from "./CoreArtwork";
 
 
 type Props = {
@@ -33,6 +36,14 @@ type Props = {
   quality?: "high" | "low";
   /** When false, the orb renders a static frame instead of idle micro-motion. */
   animate?: boolean;
+  /** Artist-chosen core. Sphere keeps the original orb; Heart/Cube swap geometry only. */
+  coreShape?: CoreShape | unknown;
+  /** Extra yaw in radians from horizontal drag. */
+  coreYaw?: number;
+  /** Brief tap pulse, 0..1. */
+  corePulse?: number;
+  /** Force static artwork (tiny thumbs or WebGL fallback path). */
+  staticCore?: boolean;
 };
 
 function prefersReducedMotion() {
@@ -95,7 +106,12 @@ export function OrbVisual({
   effect = null,
   quality = "high",
   animate = true,
+  coreShape,
+  coreYaw = 0,
+  corePulse = 0,
+  staticCore = false,
 }: Props) {
+  const core = normalizeCoreShape(coreShape);
 
   const ref = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -1132,6 +1148,8 @@ export function OrbVisual({
         }}
       />
 
+      {core === "sphere" ? (
+        <>
       {/* outer shell (conic) */}
       <div
         ref={shellRef}
@@ -1190,6 +1208,26 @@ export function OrbVisual({
             "inset 0 0 60px oklch(0.18 0.05 290 / 0.55), inset 0 -22px 44px oklch(0.08 0.03 290 / 0.7)",
         }}
       />
+        </>
+      ) : (
+        <div className="absolute inset-[8%]" data-core-shape={core}>
+          {staticCore || (quality === "low" && !animate) ? (
+            <CoreArtwork shape={core} primary={s0} secondary={s1} glow={p.glow} />
+          ) : (
+            <CoreMeshView
+              shape={core}
+              primary={s0}
+              secondary={s1}
+              glow={p.glow}
+              yaw={coreYaw}
+              pulse={corePulse}
+              isPlaying={isPlaying}
+              metricsRef={metricsRef}
+              animate={animate}
+            />
+          )}
+        </div>
+      )}
 
       {/* atmosphere layer — smoke / water / ember / lightning */}
       {effect && (

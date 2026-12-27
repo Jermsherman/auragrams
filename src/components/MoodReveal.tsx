@@ -29,6 +29,7 @@ import {
 import { MAX_ACCEPTED_MOODS } from "@/lib/moodGroups";
 import { useAudioAnalyser } from "@/hooks/useAudioAnalyser";
 import { cn } from "@/lib/utils";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 
 export type MoodRevealHandleState = ShapeAuraState;
 
@@ -71,6 +72,7 @@ export function MoodReveal({
   bands,
   hasVocals,
   seed,
+  coreShape,
 }: {
   audio: File | null;
   audioUrl: string | null;
@@ -89,6 +91,7 @@ export function MoodReveal({
   bands: import("@/lib/auraBands").BandsConfig;
   hasVocals: boolean;
   seed: number;
+  coreShape?: CoreShape | unknown;
 }) {
   const [view, setView] = useState<View>("ready");
   const [withMood, setWithMood] = useState(true);
@@ -199,12 +202,14 @@ export function MoodReveal({
             energy: features?.energy,
             hasVocals,
             bands,
+            coreShape: normalizeCoreShape(coreShape),
           }}
           size="small"
           mode="card"
           showLabel={false}
           animate={!analyzing && (playing || !reduced)}
           isPlaying={playing}
+          spinnable
           audioAnalysisData={playing ? { analyser: analyserRef, metricsRef } : undefined}
         />
         <div className="text-center">

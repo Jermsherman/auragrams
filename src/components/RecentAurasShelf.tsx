@@ -32,7 +32,7 @@ export function RecentAurasShelf() {
           >
             <div className="flex items-start justify-between gap-2">
               <Aurascope
-                aura={{ id: aura.id, palette: aura.palette, colors: aura.colors, seed: aura.seed, auraName: aura.auraName, hasVocals: aura.hasVocals, bands: aura.bands }}
+                aura={{ id: aura.id, palette: aura.palette, colors: aura.colors, seed: aura.seed, auraName: aura.auraName, hasVocals: aura.hasVocals, bands: aura.bands, coreShape: aura.coreShape }}
                 size="mini"
                 mode="minimal"
                 animate={false}

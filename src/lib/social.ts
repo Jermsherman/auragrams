@@ -210,10 +210,12 @@ export type FeedAura = {
   created_at: string;
   reactions?: number;
   owner?: PublicProfile | null;
+  visual_style?: unknown;
+  extra?: unknown;
 };
 
 const FEED_COLUMNS =
-  "id,user_id,track_title,aura_name,vibe_description,palette_name,color_palette,mood_tags,energy_level,visibility_mode,public_artist_name,created_at";
+  "id,user_id,track_title,aura_name,vibe_description,palette_name,color_palette,mood_tags,energy_level,visibility_mode,public_artist_name,created_at,visual_style,extra";
 
 export async function listFeedAuras(opts: {
   limit?: number;

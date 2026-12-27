@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Trash2, ArrowUpRight, Sparkles, Link2 } from "lucide-react";
 import { toast } from "sonner";
-import { Aurascope } from "./Aurascope";
+import { Aurascope, aurascopeAuraFromSaved } from "./Aurascope";
 import { AddToAuraLinkDialog } from "./AddToAuraLinkDialog";
 import { deleteAura as deleteAuraLocal, type SavedAura } from "@/lib/farm";
 import { deleteAura as deleteAuraCloud, deleteAuraAudio } from "@/lib/cloudAura";
@@ -123,17 +123,7 @@ export function AuraFarmCard({
 
       <div className="mt-6 mb-1">
         <Aurascope
-          aura={{
-            id: aura.id,
-            palette: aura.palette,
-            seed: aura.seed,
-            hasVocals: aura.hasVocals,
-            bands: aura.bands,
-            auraName: aura.auraName,
-            trackTitle: aura.trackTitle,
-            artistName: aura.artistName,
-            colors: aura.colors,
-          }}
+          aura={aurascopeAuraFromSaved(aura)}
           size="small"
           mode="minimal"
           animate={live}

@@ -49,6 +49,8 @@ import {
 import { BandCustomizer } from "@/components/BandCustomizer";
 import { DEFAULT_BANDS, type BandsConfig } from "@/lib/auraBands";
 import { Aurascope } from "@/components/Aurascope";
+import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { RawAuraRecorder } from "@/components/RawAuraRecorder";
@@ -122,6 +124,7 @@ function CreatePage() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [hasVocals, setHasVocals] = useState(true);
   const [bands, setBands] = useState<BandsConfig>(DEFAULT_BANDS);
+  const [coreShape, setCoreShape] = useState<CoreShape>("sphere");
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -180,6 +183,7 @@ function CreatePage() {
     setAnalysisError(null);
     setAnalyzing(false);
     setSaveFailed(false);
+    if (!opts.keepManualMix) setCoreShape("sphere");
   };
 
   const reject = (f: File, message: string) => {
@@ -595,6 +599,7 @@ function CreatePage() {
         seed: audioId.seed % 360,
         hasVocals,
         bands,
+        coreShape: normalizeCoreShape(coreShape),
         createdAt: Date.now(),
         moods: savedMoods,
         detectedKey: detectedKeyStr ?? undefined,
@@ -1053,6 +1058,7 @@ function CreatePage() {
                     bands={bands}
                     hasVocals={hasVocals}
                     seed={audioId ? audioId.seed % 360 : seedFromId("create-preview")}
+                    coreShape={coreShape}
                   />
                 ) : (
                 <MoodPicker
@@ -1065,6 +1071,10 @@ function CreatePage() {
                   compact
                 />
                 )}
+
+                <div className="pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
+                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+                </div>
 
                 <BandCustomizer
                   value={bands}
@@ -1091,6 +1101,7 @@ function CreatePage() {
                         energy: features?.energy,
                         hasVocals,
                         bands,
+                        coreShape,
                       }}
                       size="mini"
                       mode="card"

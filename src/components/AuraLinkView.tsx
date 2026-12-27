@@ -163,6 +163,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
                   seed: featured.seed,
                   auraName: featured.auraName,
                   colors: featured.colors,
+                  coreShape: featured.coreShape,
                 }}
                 size="medium"
                 mode="minimal"
@@ -308,6 +309,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
                 seed: backgroundAura.seed,
                 auraName: backgroundAura.auraName,
                 colors: backgroundAura.colors,
+                coreShape: backgroundAura.coreShape,
               }}
               size="large"
               mode="minimal"
