@@ -2,16 +2,19 @@ import { createFileRoute, Link, useHydrated, useNavigate } from "@tanstack/react
 import { useEffect, useState } from "react";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
-import { Aurascope } from "@/components/Aurascope";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { RecentAurasShelf } from "@/components/RecentAurasShelf";
 import { CommandHome } from "@/components/CommandHome";
 import { LandingArtistPreview } from "@/components/LandingArtistPreview";
+import { LandingPlanetHero } from "@/components/LandingPlanetHero";
+import { PlanetAura } from "@/components/PlanetAura";
 import { ArrowRight, UploadCloud } from "lucide-react";
 
 import { FaqPreview } from "@/components/FaqPreview";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  LANDING_AURA_DETAIL,
+  LANDING_AURA_EXPLAINER,
   LANDING_FREE_NOTE,
   LANDING_HEADLINE,
   LANDING_HEADLINE_ACCENT,
@@ -21,13 +24,8 @@ import {
   LANDING_STEPS,
   LANDING_SUBHEAD,
 } from "@/lib/landingCopy";
-import {
-  SHOWCASE_AURAS,
-  pickRandomShowcase,
-  pickContrastingShowcase,
-  type ShowcaseAura,
-} from "@/lib/showcaseAuras";
-import { CORE_SHAPE_LABELS, type CoreShape } from "@/lib/coreShape";
+import { SHOWCASE_AURAS, pickRandomShowcase, type ShowcaseAura } from "@/lib/showcaseAuras";
+import { PLANET_LOOKS } from "@/lib/planetAura";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -65,32 +63,20 @@ function Index() {
 
   const [showcase, setShowcase] = useState<ShowcaseAura>(SHOWCASE_AURAS[0]);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [heroOrbSize, setHeroOrbSize] = useState("248px");
+  const [heroOrbSize, setHeroOrbSize] = useState("280px");
   useEffect(() => {
     setShowcase(pickRandomShowcase());
     setReduceMotion(prefersReducedMotion());
     const updateOrb = () => {
       const w = window.innerWidth;
-      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.34), 420)}px`);
-      else if (w >= 640) setHeroOrbSize(`${Math.min(Math.round(w * 0.46), 280)}px`);
-      else setHeroOrbSize(`${Math.min(Math.round(w * 0.68), 268)}px`);
+      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.36), 440)}px`);
+      else if (w >= 640) setHeroOrbSize(`${Math.min(Math.round(w * 0.5), 320)}px`);
+      else setHeroOrbSize(`${Math.min(Math.round(w * 0.78), 300)}px`);
     };
     updateOrb();
     window.addEventListener("resize", updateOrb);
     return () => window.removeEventListener("resize", updateOrb);
   }, []);
-  const contrasting = pickContrastingShowcase(showcase.id);
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const t = window.setInterval(() => {
-      setShowcase((cur) => {
-        const i = SHOWCASE_AURAS.findIndex((s) => s.id === cur.id);
-        return SHOWCASE_AURAS[(i + 1) % SHOWCASE_AURAS.length];
-      });
-    }, 7000);
-    return () => window.clearInterval(t);
-  }, [reduceMotion]);
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip">
@@ -113,34 +99,7 @@ function Index() {
           </div>
           <div className="relative mx-auto grid max-w-6xl items-center gap-4 px-5 pb-10 pt-2 sm:px-8 sm:pb-16 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pt-8">
             <div className="order-1 grid place-items-center lg:order-2">
-              <div className="relative grid place-items-center">
-                <div
-                  className="absolute inset-[-12%] -z-10 rounded-full blur-3xl"
-                  style={{ background: "radial-gradient(circle, color-mix(in oklab, var(--aura-pink) 55%, transparent), transparent 68%)" }}
-                />
-                <Aurascope
-                  key={showcase.id}
-                  aura={{
-                    palette: showcase.palette,
-                    colors: showcase.colors,
-                    seed: showcase.seed,
-                    auraName: showcase.trackTitle,
-                    moods: showcase.moodTags,
-                    coreShape: "sphere",
-                  }}
-                  size="large"
-                  mode="full"
-                  hero
-                  animate={!reduceMotion}
-                  spinnable
-                  showInstrumentBadge={false}
-                  showLabel={false}
-                  dimension={heroOrbSize}
-                />
-              </div>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                Sample look · {showcase.trackTitle}
-              </p>
+              <LandingPlanetHero animate={!reduceMotion} size={heroOrbSize} />
             </div>
 
             <div className="order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left animate-fade-up">
@@ -186,62 +145,35 @@ function Index() {
                   <h2 className="font-display text-3xl tracking-tight sm:text-4xl">
                     What is an <span className="text-aura-gradient">Aura?</span>
                   </h2>
-                  <p className="mt-4 text-muted-foreground">
-                    An Aura is the visual for one song. It takes color and motion from the recording,
-                    then you choose the moods, core shape, and artist note people see.
-                  </p>
+                  <p className="mt-4 text-muted-foreground">{LANDING_AURA_EXPLAINER}</p>
                 </div>
 
                 <div className="mt-10 grid items-center gap-10 md:grid-cols-2">
                   <div className="grid place-items-center">
-                    <Aurascope
-                      aura={{
-                        palette: contrasting.palette,
-                        colors: contrasting.colors,
-                        seed: contrasting.seed,
-                        auraName: contrasting.trackTitle,
-                        moods: contrasting.moodTags,
-                        coreShape: "sphere",
-                      }}
-                      size="medium"
-                      mode="full"
-                      hero
+                    <PlanetAura
+                      seed={PLANET_LOOKS[1].seed}
+                      colors={PLANET_LOOKS[1].colors}
+                      settings={PLANET_LOOKS[1].settings}
                       animate={!reduceMotion}
-                      showInstrumentBadge={false}
-                      showLabel={false}
-                      dimension="min(70vw, 240px)"
+                      size="min(70vw, 240px)"
+                      label="Sample Aura"
+                      deferUntilVisible
                     />
                   </div>
 
                   <div className="space-y-5">
                     <div>
                       <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
-                        Sample song
+                        Try it
                       </div>
                       <div className="mt-1 font-display text-xl text-aura-gradient">
-                        {contrasting.trackTitle}
+                        Spin the sphere. Watch the ring.
                       </div>
                     </div>
-
-                    <div>
-                      <div className="mb-2 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                        Moods
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {contrasting.moodTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="inline-flex h-7 items-center rounded-full glass px-3 text-xs text-foreground/85"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <p className="text-sm text-foreground/80">
-                      Track details such as tempo and key stay separate from Aura style and the
-                      artist note.
+                    <p className="text-sm text-foreground/80">{LANDING_AURA_DETAIL}</p>
+                    <p className="text-sm text-muted-foreground">
+                      Play a sample above to hear bass swell the glow, mids brighten the surface, and
+                      highs spark the ring.
                     </p>
                   </div>
                 </div>
@@ -250,40 +182,31 @@ function Index() {
 
             <section className="mx-auto max-w-6xl px-5 pb-14 sm:px-8 sm:pb-20">
               <h2 className="text-center font-display text-3xl tracking-tight sm:text-4xl">
-                Choose a core shape
+                Try a few looks
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
-                Sphere, heart, or cube. The shape is part of Aura style, and you can change it later.
+                Each song can wear a different finish, ring, and glow. Spin these, then upload yours.
               </p>
               <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-5">
-                {(["sphere", "heart", "cube"] as CoreShape[]).map((shape, i) => {
-                  const sample = SHOWCASE_AURAS[i % SHOWCASE_AURAS.length];
-                  return (
-                    <div
-                      key={shape}
-                      className="relative overflow-hidden rounded-3xl glass-hero px-2 py-5 text-center sm:p-6"
-                    >
-                      <div className="relative grid place-items-center">
-                        <Aurascope
-                          aura={{
-                            palette: sample.palette,
-                            colors: sample.colors,
-                            seed: sample.seed + i,
-                            auraName: CORE_SHAPE_LABELS[shape],
-                            moods: sample.moodTags,
-                            coreShape: shape,
-                          }}
-                          size="small"
-                          mode="full"
-                          animate={!reduceMotion}
-                          showLabel={false}
-                          dimension="min(28vw, 148px)"
-                        />
-                      </div>
-                      <p className="relative mt-3 font-display text-sm sm:text-base">{CORE_SHAPE_LABELS[shape]}</p>
+                {PLANET_LOOKS.map((look) => (
+                  <div
+                    key={look.id}
+                    className="relative overflow-hidden rounded-3xl glass-hero px-2 py-5 text-center sm:p-6"
+                  >
+                    <div className="relative grid place-items-center">
+                      <PlanetAura
+                        seed={look.seed}
+                        colors={look.colors}
+                        settings={look.settings}
+                        animate={!reduceMotion}
+                        size="min(28vw, 148px)"
+                        label={`${look.label} look`}
+                        deferUntilVisible
+                      />
                     </div>
-                  );
-                })}
+                    <p className="relative mt-3 font-display text-sm sm:text-base">{look.label}</p>
+                  </div>
+                ))}
               </div>
             </section>
 

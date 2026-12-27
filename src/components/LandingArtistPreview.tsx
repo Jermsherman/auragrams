@@ -1,10 +1,13 @@
-import { Aurascope } from "@/components/Aurascope";
+import { PlanetAura } from "@/components/PlanetAura";
+import { PLANET_LOOKS } from "@/lib/planetAura";
 import { SHOWCASE_AURAS } from "@/lib/showcaseAuras";
 
 /** Honest sample of a public artist page, built from curated showcase looks. */
 export function LandingArtistPreview({ animate = true }: { animate?: boolean }) {
   const featured = SHOWCASE_AURAS[0];
   const next = SHOWCASE_AURAS[2] ?? SHOWCASE_AURAS[1];
+  const featuredLook = PLANET_LOOKS[0];
+  const nextLook = PLANET_LOOKS[1];
 
   return (
     <div
@@ -14,19 +17,14 @@ export function LandingArtistPreview({ animate = true }: { animate?: boolean }) 
       <div className="px-5 pb-5 pt-6 text-center">
         <p className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Sample artist page</p>
         <div className="mt-4 grid place-items-center">
-          <Aurascope
-            aura={{
-              palette: featured.palette,
-              colors: featured.colors,
-              seed: featured.seed,
-              auraName: featured.trackTitle,
-              coreShape: "sphere",
-            }}
-            size="small"
-            mode="minimal"
+          <PlanetAura
+            seed={featuredLook.seed}
+            colors={featuredLook.colors}
+            settings={featuredLook.settings}
             animate={animate}
-            showLabel={false}
-            dimension="132px"
+            size={132}
+            label={featured.trackTitle}
+            deferUntilVisible
           />
         </div>
         <h3 className="mt-3 font-display text-xl">{featured.trackTitle}</h3>
@@ -42,18 +40,14 @@ export function LandingArtistPreview({ animate = true }: { animate?: boolean }) 
           ))}
         </div>
         <div className="mt-4 flex items-center gap-3 rounded-2xl glass px-3 py-2 text-left">
-          <Aurascope
-            aura={{
-              palette: next.palette,
-              colors: next.colors,
-              seed: next.seed,
-              auraName: next.trackTitle,
-              coreShape: "heart",
-            }}
-            size="mini"
-            mode="minimal"
+          <PlanetAura
+            seed={nextLook.seed}
+            colors={nextLook.colors}
+            settings={nextLook.settings}
             animate={animate}
-            showLabel={false}
+            size={56}
+            label={next.trackTitle}
+            deferUntilVisible
           />
           <div className="min-w-0">
             <p className="truncate text-sm">{next.trackTitle}</p>

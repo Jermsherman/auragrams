@@ -420,5 +420,13 @@ export function getHomepageFaqs(): FaqItem[] {
   ];
   return keys
     .map(({ section, q }) => FAQ.find((s) => s.id === section)?.items.find((it) => it.q === q))
-    .filter((x): x is FaqItem => Boolean(x));
+    .filter((x): x is FaqItem => Boolean(x))
+    .map((item) =>
+      item.q === "What is an Aura?"
+        ? {
+            q: item.q,
+            a: "An Aura is the living picture of one song. Color and motion come from the recording. You choose the mood words and the artist note people see. The song page also shows details like tempo and key.",
+          }
+        : item,
+    );
 }
