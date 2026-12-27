@@ -266,6 +266,24 @@
   .press-depth:active { transform: translateY(1px) scale(0.985); }
   .mobile-nav-clearance { height: var(--mobile-nav-clearance); }
   .mobile-bottom-nav { bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  /* AuraLink builder sticky actions sit above the mobile tab bar. */
+  .builder-action-bar { bottom: 0.75rem; }
+  .builder-main-pad { padding-bottom: 2rem; }
+  @media (min-width: 640px) {
+    .builder-main-pad { padding-bottom: 3.5rem; }
+  }
+  @media (max-width: 767px) {
+    .builder-action-bar {
+      bottom: calc(var(--mobile-nav-clearance) + 0.5rem);
+    }
+    .builder-main-pad {
+      padding-bottom: calc(var(--mobile-nav-clearance) + 5.5rem);
+    }
+    .builder-form-pad {
+      padding-bottom: calc(var(--mobile-nav-clearance) + 1rem);
+      scroll-padding-bottom: calc(var(--mobile-nav-clearance) + 4.5rem);
+    }
+  }
   .generate-culmination {
     position: relative;
     isolation: isolate;

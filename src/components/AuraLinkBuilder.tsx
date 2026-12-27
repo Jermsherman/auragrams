@@ -606,7 +606,7 @@ export function AuraLinkBuilder() {
   return (
     <div className="min-h-screen flex flex-col">
       <Nav showCta={false} />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-8 py-8 sm:py-14">
+      <main className="builder-main-pad flex-1 mx-auto w-full max-w-6xl px-4 sm:px-8 pt-8 sm:pt-14">
         <div className="text-center animate-fade-up">
           <div className="inline-flex items-center gap-2 rounded-full glass px-3 h-7 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
             <Sparkles className="h-3 w-3" /> AuraLink
@@ -813,7 +813,7 @@ export function AuraLinkBuilder() {
 
         <div className="mt-6 grid lg:grid-cols-[1fr_360px] gap-8">
           {/* ----- Form column ----- */}
-          <div className={showPreview ? "hidden lg:block" : ""}>
+          <div className={showPreview ? "hidden lg:block" : "builder-form-pad"}>
             {/* Mode selector */}
             <Section title="What do you want to share?">
               <div className="grid sm:grid-cols-3 gap-3">
@@ -1795,18 +1795,18 @@ export function AuraLinkBuilder() {
               </div>
             </Section>
 
-            {/* Footer actions */}
-            <div className="sticky bottom-3 mt-10 flex flex-wrap gap-2 z-20">
+            {/* Footer actions — sit above the mobile tab bar */}
+            <div className="builder-action-bar sticky z-20 mt-10 flex w-full max-w-full flex-wrap items-center gap-2">
               <button
                 onClick={() => setShowPreview(true)}
-                className="lg:hidden btn-ghost"
+                className="lg:hidden btn-ghost min-h-11"
               >
                 <Eye className="h-4 w-4" /> Preview AuraLink
               </button>
               <button
                 onClick={publish}
                 disabled={!canPublish || publishing}
-                className="btn-primary ml-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn-primary ml-auto min-h-11 max-w-full disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {publishing ? "Publishing AuraLink…" : editingId ? "Update AuraLink" : "Publish AuraLink"}
               </button>
