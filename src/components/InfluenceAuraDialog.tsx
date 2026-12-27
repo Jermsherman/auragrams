@@ -16,15 +16,18 @@ import { Aurascope } from "@/components/Aurascope";
 import { MoodPicker } from "@/components/MoodPicker";
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
+import { CoreShapeSelector } from "@/components/CoreShapeSelector";
 import { generateAura, type UserColorInfluence } from "@/lib/aura";
 import { generateAuraInputFromTrack } from "@/lib/auraInputs";
 import { persistableMoodTags } from "@/lib/moodGroups";
 import { flags } from "@/lib/featureFlags";
 import { updateTrack, type Track } from "@/lib/tracks";
-import { isAuraSaved, saveAuraFromTrack } from "@/lib/farm";
+import { isAuraSaved, saveAuraFromTrack, savedAuraFromTrack } from "@/lib/farm";
 import { saveAuraToCloud } from "@/lib/cloudAura";
 import { useAuth } from "@/hooks/useAuth";
 import type { VisibilityMode, ArtistProfile } from "@/lib/identity";
+import { cancelCoreShapeEdit, commitCoreShapeEdit } from "@/lib/coreShapeEdit";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 
 const DEFAULT_INFLUENCE: UserColorInfluence = {
   mode: "surprise",
@@ -47,6 +50,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     track.userColorInfluence ?? DEFAULT_INFLUENCE,
   );
   const [vibeNote, setVibeNote] = useState(track.influenceSettings?.vibeNote ?? "");
+  const [coreShape, setCoreShape] = useState<CoreShape>(normalizeCoreShape(track.coreShape));
   const [identity, setIdentity] = useState<{
     mode: VisibilityMode;
     artistProfileId: string | null;
@@ -60,6 +64,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     publicHandle: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Reset state whenever a different track or fresh open occurs.
   useEffect(() => {
@@ -67,6 +72,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setMoods(track.moods ?? []);
     setInfluence(track.userColorInfluence ?? DEFAULT_INFLUENCE);
     setVibeNote(track.influenceSettings?.vibeNote ?? "");
+    setCoreShape(normalizeCoreShape(track.coreShape));
+    setSaveError(null);
     setIdentity({
       mode: (track.visibilityMode as VisibilityMode) ?? "artist",
       artistProfileId: null,
@@ -97,10 +104,18 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     artistName: track.artist,
     colors: preview.colors,
     isAnonymous: identity.mode === "anonymous",
+    coreShape,
+  };
+
+  const handleCancel = () => {
+    setCoreShape(cancelCoreShapeEdit(track));
+    setSaveError(null);
+    onOpenChange(false);
   };
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
       const finalVibe = preview.vibeDescription;
       const savedMoods = persistableMoodTags(moods);
@@ -118,6 +133,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         density: preview.density,
         tempoBand: preview.tempoBand,
         visibilityMode: identity.mode,
+        coreShape: normalizeCoreShape(coreShape),
         influenceSettings: {
           moodTags: savedMoods,
           userColorInfluence: influence,
@@ -126,33 +142,43 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
           updatedAt: new Date().toISOString(),
         },
       };
-      updateTrack(track.id, patch);
       const updated: Track = { ...track, ...patch };
-
       const wasSaved = isAuraSaved(track.id);
-      if (wasSaved) saveAuraFromTrack(updated);
 
-      if (profile && (wasSaved || resolved)) {
-        try {
-          const saved = saveAuraFromTrack(updated);
-          await saveAuraToCloud({
-            saved,
-            userId: profile.id,
-            visibilityMode: identity.mode,
-            artistProfileId:
-              identity.mode === "artist" ? identity.artistProfileId : null,
-            publicArtistName:
-              identity.mode !== "anonymous" ? resolved?.publicArtistName ?? null : null,
-            publicHandle:
-              identity.mode !== "anonymous" ? resolved?.publicHandle ?? null : null,
-          });
-        } catch {
-          /* keep local */
-        }
+      const result = await commitCoreShapeEdit({
+        track: updated,
+        draft: { coreShape: normalizeCoreShape(coreShape) },
+        persistCloud:
+          profile && (wasSaved || resolved)
+            ? async (next) => {
+                const saved = savedAuraFromTrack(next);
+                await saveAuraToCloud({
+                  saved,
+                  userId: profile.id,
+                  visibilityMode: identity.mode,
+                  artistProfileId:
+                    identity.mode === "artist" ? identity.artistProfileId : null,
+                  publicArtistName:
+                    identity.mode !== "anonymous" ? resolved?.publicArtistName ?? null : null,
+                  publicHandle:
+                    identity.mode !== "anonymous" ? resolved?.publicHandle ?? null : null,
+                });
+              }
+            : undefined,
+      });
+
+      if (!result.ok) {
+        setSaveError("We couldn't save this Aura. Your published Aura is unchanged — try again.");
+        toast.error("Couldn't save Aura. Try again.");
+        return;
       }
 
+      // commitCoreShapeEdit already wrote the track; keep local patch fields in sync.
+      updateTrack(track.id, patch);
+      if (wasSaved) saveAuraFromTrack({ ...updated, ...patch });
+
       toast.success("Aura updated.");
-      onApplied?.(updated);
+      onApplied?.(result.track);
       onOpenChange(false);
     } finally {
       setSaving(false);
@@ -160,14 +186,20 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) handleCancel();
+        else onOpenChange(true);
+      }}
+    >
       <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 max-w-2xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl tracking-tight">
             <span className="text-aura-gradient">Edit Aura details</span>
           </DialogTitle>
           <DialogDescription>
-            Reshape mood, color, vibe, and identity. Changes update the Aura everywhere.
+            Reshape mood, core, color, vibe, and identity. Changes update the Aura everywhere.
           </DialogDescription>
         </DialogHeader>
 
@@ -190,6 +222,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
                 </p>
               )}
             </div>
+
+            <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
 
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
@@ -234,7 +268,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               Live preview
             </div>
             <div className="grid place-items-center">
-              <Aurascope aura={previewAura} size="small" mode="card" showLabel={false} />
+              <Aurascope aura={previewAura} size="small" mode="card" showLabel={false} spinnable />
             </div>
             <div>
               <div className="font-display text-lg">
@@ -265,17 +299,23 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
           </aside>
         </div>
 
+        {saveError && (
+          <p role="alert" className="text-sm text-destructive" data-testid="core-save-error">
+            {saveError}
+          </p>
+        )}
+
         <div className="mt-4 flex items-center justify-end gap-2 pt-3 border-t border-border/60">
           <button
-            onClick={() => onOpenChange(false)}
-            className="inline-flex items-center justify-center rounded-full h-10 px-4 text-sm hover:bg-foreground/5 transition-colors"
+            onClick={handleCancel}
+            className="inline-flex items-center justify-center rounded-full min-h-11 h-10 px-4 text-sm hover:bg-foreground/5 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-full h-10 px-5 text-sm font-medium text-primary-foreground bg-aura-gradient disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-full min-h-11 h-10 px-5 text-sm font-medium text-primary-foreground bg-aura-gradient disabled:opacity-50"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />

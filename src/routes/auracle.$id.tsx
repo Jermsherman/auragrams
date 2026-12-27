@@ -156,7 +156,7 @@ function AuraclePage() {
 
         <div className="relative mt-6 animate-fade-up">
           <AuracleOrb
-            members={members.map((m) => ({ palette: m.palette, seed: m.seed }))}
+            members={members.map((m) => ({ palette: m.palette, seed: m.seed, coreShape: m.coreShape }))}
             dominant={auracle.dominantPalette}
             size="min(82vw, 460px)"
           />
@@ -217,7 +217,7 @@ function AuraclePage() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <Aurascope
-                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle }}
+                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle, coreShape: m.coreShape }}
                     size="mini"
                     mode="minimal"
                   />

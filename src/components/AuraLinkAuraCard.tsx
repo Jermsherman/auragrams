@@ -168,6 +168,7 @@ export function AuraLinkAuraCard({
                 bands: aura.bands,
                 auraName: aura.auraName,
                 colors: aura.colors,
+                coreShape: aura.coreShape,
               }}
               size={auraSize}
               mode="minimal"
@@ -245,6 +246,7 @@ export function AuraLinkAuraCard({
                 bands: aura.bands,
                   auraName: aura.auraName,
                   colors: aura.colors,
+                  coreShape: aura.coreShape,
                 }}
                 size="mini"
                 mode="minimal"

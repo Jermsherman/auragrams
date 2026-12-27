@@ -8,6 +8,7 @@ import type { SavedAura } from "./farm";
 import { resolveBands } from "./auraBands";
 import type { Auracle } from "./auracle";
 import { isAudioIdentity } from "./audioSignature";
+import { normalizeCoreShape, readCoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
 
 export type CloudAuraRow = {
@@ -135,6 +136,7 @@ export async function saveAuraToCloud(opts: {
       density: saved.density,
       tempoBand: saved.tempoBand,
       motionKeywords: saved.motionKeywords,
+      coreShape: normalizeCoreShape(saved.coreShape),
     },
     public_artist_name: publicArtistName,
     public_handle: publicHandle,
@@ -154,6 +156,7 @@ export async function saveAuraToCloud(opts: {
       keyDetected: saved.keyDetected ?? null,
       audioIdentity: saved.audioIdentity ?? null,
       songNote: saved.songNote ?? null,
+      coreShape: normalizeCoreShape(saved.coreShape),
     },
   };
   const { error } = await supabase.from("auras").upsert(row);
@@ -294,6 +297,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     bands?: unknown;
     tempoBand?: string;
     motionKeywords?: string[];
+    coreShape?: unknown;
   };
 
   const extra = (row.extra ?? {}) as {
@@ -306,6 +310,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     keyDetected?: boolean | null;
     audioIdentity?: unknown;
     songNote?: string | null;
+    coreShape?: unknown;
   };
   const anon = row.visibility_mode === "anonymous";
   return {
@@ -351,6 +356,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     keyDetected: extra.keyDetected ?? undefined,
     audioIdentity: isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined,
     songNote: extra.songNote || undefined,
+    coreShape: readCoreShape({ coreShape: visual.coreShape ?? extra.coreShape }),
   };
 }
 

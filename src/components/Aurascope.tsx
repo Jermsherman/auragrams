@@ -1,12 +1,14 @@
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { OrbVisual } from "./OrbVisual";
 import { getPersonality, type AuraProfile, type AuraPalette } from "@/lib/aura";
 import type { AudioMetrics } from "@/lib/audioBands";
 import { useOrbSpin } from "@/hooks/useOrbSpin";
 import type { Track } from "@/lib/tracks";
+import type { SavedAura } from "@/lib/farm";
 import type { BandsConfig } from "@/lib/auraBands";
 import { pickAuraEffect, type AuraEffect } from "@/lib/auraEffects";
+import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 
 export type AurascopeSize = "large" | "medium" | "small" | "mini";
 export type AurascopeMode = "full" | "minimal" | "card" | "story";
@@ -25,6 +27,7 @@ export type AurascopeAura = {
   bands?: BandsConfig | null;
   moods?: string[];
   energy?: number;
+  coreShape?: CoreShape | unknown;
 };
 
 type AudioAnalysisData = {
@@ -83,6 +86,7 @@ export function aurascopeAuraFromTrack(t: Track): AurascopeAura {
     trackTitle: t.title,
     artistName: t.artist,
     colors: t.colors,
+    coreShape: normalizeCoreShape(t.coreShape),
     profile: t.colors
       ? {
           palette: t.palette,
@@ -101,6 +105,23 @@ export function aurascopeAuraFromTrack(t: Track): AurascopeAura {
           colors: t.colors,
         }
       : undefined,
+  };
+}
+
+export function aurascopeAuraFromSaved(a: SavedAura): AurascopeAura {
+  return {
+    id: a.id,
+    palette: a.palette,
+    seed: a.seed,
+    hasVocals: a.hasVocals,
+    bands: a.bands,
+    moods: a.moodTags,
+    energy: a.energyLevel,
+    auraName: a.auraName,
+    trackTitle: a.trackTitle,
+    artistName: a.artistName,
+    colors: a.colors,
+    coreShape: normalizeCoreShape(a.coreShape),
   };
 }
 
@@ -278,7 +299,27 @@ function AurascopeLens({
 }) {
   const dim = SIZE_PX[size];
   const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
-  const spin = useOrbSpin<HTMLDivElement>(spinnable);
+  const core = normalizeCoreShape(aura.coreShape);
+  const [coreYaw, setCoreYaw] = useState(0);
+  const [corePulse, setCorePulse] = useState(0);
+  const spin = useOrbSpin<HTMLDivElement>(spinnable, {
+    snapToRest: core !== "sphere",
+    restDeg: 0,
+    onTap: () => {
+      setCorePulse(1);
+      window.setTimeout(() => setCorePulse(0), 220);
+    },
+  });
+  useEffect(() => {
+    const el = spin.targetRef.current;
+    if (!el) return;
+    const onYaw = (e: Event) => {
+      const detail = (e as CustomEvent<number>).detail;
+      if (typeof detail === "number") setCoreYaw(detail);
+    };
+    el.addEventListener("core-yaw", onYaw);
+    return () => el.removeEventListener("core-yaw", onYaw);
+  }, [spin.targetRef, core]);
   const radius = size === "mini" ? "rounded-[22%]" : size === "small" ? "rounded-[26%]" : "rounded-[28%]";
 
   return (
@@ -291,6 +332,7 @@ function AurascopeLens({
       )}
       style={{ width: dimCss, height: dimCss }}
       aria-label={aura.auraName ? `Aurascope of ${aura.auraName}` : "Aurascope"}
+      data-core-shape={core}
     >
       {/* Outer halo tint based on aura glow */}
       <div
@@ -359,7 +401,10 @@ function AurascopeLens({
           : {})}
         {...spin.handlers}
       >
-        <div className="h-full w-full" style={{ transform: "rotate(var(--spin, 0deg))" }}>
+        <div
+          className="h-full w-full"
+          style={{ transform: core === "sphere" ? "rotate(var(--spin, 0deg))" : undefined }}
+        >
         <OrbVisual
           size="100%"
           hueShift={aura.seed ?? 0}
@@ -376,6 +421,10 @@ function AurascopeLens({
           quality={size === "large" || hero ? "high" : "low"}
           animate={animate}
           className={!animate ? "orb-static" : ""}
+          coreShape={core}
+          coreYaw={coreYaw}
+          corePulse={corePulse}
+          staticCore={size === "mini" || (!animate && size !== "large")}
         />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { generateAura, slugify, type PaletteKey, type SourceType, type PitchCenter, type UserColorInfluence } from "./aura";
+import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
 
 export type Provider =
@@ -102,6 +103,9 @@ export type Track = {
   densityScore?: number;
   /** Band measurements kept locally for empty-mood derivation. Not a public payload field. */
   soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number };
+
+  /** Artist-chosen core. Missing on older Auras; readers treat that as sphere. */
+  coreShape?: CoreShape;
 };
 
 export type ArtistProfile = {
@@ -222,6 +226,7 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     songNote: t.songNote,
     densityScore: t.densityScore,
     soundMeasurements: t.soundMeasurements,
+    coreShape: normalizeCoreShape(t.coreShape),
   };
 }
 

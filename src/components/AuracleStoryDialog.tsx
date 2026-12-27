@@ -90,7 +90,7 @@ export function AuracleStoryDialog({
 
 type CanvasProps = {
   auracle: Auracle;
-  members: { palette: string; seed: number }[];
+  members: { palette: string; seed: number; coreShape?: unknown }[];
 };
 
 const AuracleStoryCanvas = forwardRef<HTMLDivElement, CanvasProps>(
@@ -132,7 +132,7 @@ const AuracleStoryCanvas = forwardRef<HTMLDivElement, CanvasProps>(
               {mini.map((m, i) => (
                 <Aurascope
                   key={i}
-                  aura={{ palette: m.palette as never, seed: m.seed }}
+                  aura={{ palette: m.palette as never, seed: m.seed, coreShape: m.coreShape }}
                   size="mini"
                   mode="minimal"
                   style={{ width: 28, height: 28 }}

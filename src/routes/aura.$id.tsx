@@ -30,6 +30,7 @@ import { uploadAuraAudio, getAuraPlayback } from "@/lib/audioStorage";
 import { AuraStatusControl, AuraStatusBadge } from "@/components/AuraStatusControl";
 import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
+import { normalizeCoreShape } from "@/lib/coreShape";
 
 // Heavy export dialogs (html-to-image) load only when opened.
 const StoryPreviewDialog = lazy(() =>
@@ -240,6 +241,7 @@ function AuraPage() {
           songNote?: string | null;
           keyConfidence?: number;
           keyDetected?: boolean | null;
+          coreShape?: unknown;
         };
         const visual = (row.visual_style ?? {}) as {
           palette?: string;
@@ -248,16 +250,19 @@ function AuraPage() {
           bands?: unknown;
           tempoBand?: string;
           density?: string;
+          coreShape?: unknown;
         };
         const cloudIdentity = isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined;
         const cloudNote = extra.songNote || undefined;
-        if (t && ((cloudIdentity && !t.audioIdentity) || (cloudNote && cloudNote !== t.songNote))) {
+        const cloudShape = visual.coreShape ?? extra.coreShape;
+        if (t && ((cloudIdentity && !t.audioIdentity) || (cloudNote && cloudNote !== t.songNote) || cloudShape)) {
           setTrack((prev) =>
             prev
               ? {
                   ...prev,
                   audioIdentity: prev.audioIdentity ?? cloudIdentity,
                   songNote: cloudNote ?? prev.songNote,
+                  coreShape: prev.coreShape ?? normalizeCoreShape(cloudShape),
                 }
               : prev,
           );
@@ -298,6 +303,7 @@ function AuraPage() {
             paletteName: row.palette_name ?? undefined,
             vibeDescription: row.vibe_description ?? undefined,
             visibilityMode: row.visibility_mode,
+            coreShape: normalizeCoreShape(visual.coreShape ?? extra.coreShape),
           } as Track;
           setTrack(shell);
         }
@@ -769,6 +775,7 @@ function AuraPage() {
             size="large"
             mode="full"
             isPlaying={playing}
+            spinnable
             audioAnalysisData={{
               analyser: analyserRef,
               metricsRef: metricsRef.current ?? undefined,

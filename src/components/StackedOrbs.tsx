@@ -1,7 +1,8 @@
 import { Aurascope } from "./Aurascope";
 import type { PaletteKey } from "@/lib/aura";
+import type { CoreShape } from "@/lib/coreShape";
 
-type Item = { palette: PaletteKey; seed: number };
+type Item = { palette: PaletteKey; seed: number; coreShape?: CoreShape | unknown };
 
 export function StackedOrbs({
   items,
@@ -36,7 +37,7 @@ export function StackedOrbs({
           }}
         >
           <Aurascope
-            aura={{ palette: it.palette, seed: it.seed }}
+            aura={{ palette: it.palette, seed: it.seed, coreShape: it.coreShape }}
             size="mini"
             mode="minimal"
             style={{ width: size, height: size }}

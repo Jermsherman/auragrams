@@ -203,6 +203,7 @@ export function AuraShareDialog({ track, insight, shareUrl, auraStatus, open, on
               insight={insight}
               shareUrl={confirmedShareUrl ?? null}
               auraStatus={auraStatus ?? null}
+              coreShape={track.coreShape}
             />
           </div>
         </div>

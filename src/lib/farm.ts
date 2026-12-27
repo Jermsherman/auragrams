@@ -3,6 +3,7 @@
 
 import type { Track, Provider } from "./tracks";
 import type { PaletteKey, AuraPalette, PitchCenter, UserColorInfluence } from "./aura";
+import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
 
 export type SourceType = "upload" | "platform_link" | "external_link" | "raw_recording";
@@ -59,7 +60,12 @@ export type SavedAura = {
   audioDurationSeconds?: number;
   audioIdentity?: import("./audioSignature").AudioIdentity;
   songNote?: string;
+  coreShape?: CoreShape;
 };
+
+function hydrateSaved(a: SavedAura): SavedAura {
+  return { ...a, coreShape: normalizeCoreShape(a.coreShape) };
+}
 
 const KEY = "auragram_farm_auras";
 
@@ -77,7 +83,9 @@ function write(map: Record<string, SavedAura>) {
 }
 
 export function getSavedAuras(): SavedAura[] {
-  return Object.values(read()).sort((a, b) => b.createdAt - a.createdAt);
+  return Object.values(read())
+    .map(hydrateSaved)
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function isAuraSaved(id: string): boolean {
@@ -90,7 +98,15 @@ export function deleteAura(id: string) {
   write(all);
 }
 
+export function savedAuraFromTrack(t: Track): SavedAura {
+  return saveAuraFromTrackInternal(t, false);
+}
+
 export function saveAuraFromTrack(t: Track): SavedAura {
+  return saveAuraFromTrackInternal(t, true);
+}
+
+function saveAuraFromTrackInternal(t: Track, persist: boolean): SavedAura {
   const sourceType: SourceType = t.sourceType === "raw_recording"
     ? "raw_recording"
     : t.hasLocalAudio
@@ -144,11 +160,14 @@ export function saveAuraFromTrack(t: Track): SavedAura {
     audioDurationSeconds: t.audioDurationSeconds,
     audioIdentity: t.audioIdentity,
     songNote: t.songNote,
+    coreShape: normalizeCoreShape(t.coreShape),
   };
 
-  const all = read();
-  all[t.id] = aura;
-  write(all);
+  if (persist) {
+    const all = read();
+    all[t.id] = aura;
+    write(all);
+  }
   return aura;
 }
 

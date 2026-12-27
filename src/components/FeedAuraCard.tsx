@@ -5,6 +5,7 @@ import { Heart } from "lucide-react";
 import { Aurascope } from "./Aurascope";
 import { profileLabel, type FeedAura } from "@/lib/social";
 import type { AuraPalette } from "@/lib/aura";
+import { readCoreShape } from "@/lib/coreShape";
 
 export function FeedAuraCard({ aura }: { aura: FeedAura }) {
   const anon = aura.visibility_mode === "anonymous";
@@ -28,6 +29,7 @@ export function FeedAuraCard({ aura }: { aura: FeedAura }) {
             colors: (aura.color_palette as AuraPalette) ?? undefined,
             moods: aura.mood_tags ?? [],
             energy: aura.energy_level ?? undefined,
+            coreShape: readCoreShape(aura),
           }}
           size="mini"
           mode="minimal"
