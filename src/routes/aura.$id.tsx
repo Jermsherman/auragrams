@@ -561,6 +561,7 @@ function AuraPage() {
                   : insight
               }
               shareUrl={url}
+              auraStatus={auraStatus}
               open={auraShareOpen}
               onOpenChange={setAuraShareOpen}
             />
@@ -668,6 +669,10 @@ function AuraPage() {
               open={shareOpen}
               onOpenChange={setShareOpen}
               hideTrigger
+              auraStatus={ownerUserId ? auraStatus : null}
+              isOwner={isOwner}
+              onStatusChange={setAuraStatus}
+              onArtworkExport={() => setAuraShareOpen(true)}
             />
             {dialogs}
           </>
@@ -731,6 +736,10 @@ function AuraPage() {
             onSave={handleSave}
             open={shareOpen}
             onOpenChange={setShareOpen}
+            auraStatus={auraStatus}
+            isOwner={isOwner}
+            onStatusChange={setAuraStatus}
+            onArtworkExport={() => setAuraShareOpen(true)}
           />
         </div>
       </header>

@@ -66,6 +66,17 @@ import { getPageAnalytics, type PageAnalytics } from "@/lib/analytics";
 import { handlePlanLimit, promptUpgrade } from "@/lib/upgradePrompt";
 import { usePlan } from "@/hooks/usePlan";
 import { PLAN_LIMITS, atLimit, insightsRangeLabel } from "@/lib/plans";
+import { AURA_STATUS_META } from "@/lib/auraStatus";
+import {
+  auraLinkPublishState,
+  eligibleAuraLinkIds,
+  featuredEligibleAuraId,
+  isAuraLinkPublicEligible,
+  publicAuraLinkSongSet,
+  songsThatBecameUnlisted,
+  unlistedConsentKey,
+  UNLISTED_AURALINK_WARNING,
+} from "@/lib/auraLinkEligibility";
 
 function newAuraLinkId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -187,6 +198,9 @@ export function AuraLinkBuilder() {
   const [customLinks, setCustomLinks] = useState<AuraLinkCustomLink[]>([]);
   const [selectedAuraIds, setSelectedAuraIds] = useState<string[]>([]);
   const [featuredAuraId, setFeaturedAuraId] = useState<string | undefined>(undefined);
+  const [unlistedConsents, setUnlistedConsents] = useState<string[]>([]);
+  const [pendingUnlistedId, setPendingUnlistedId] = useState<string | null>(null);
+  const consentDestination = editingId ?? "new";
 
   /** Four representative colors for an Aura (saved palette, else mood defaults). */
   const auraSwatches = (a: SavedAura): string[] => {
@@ -247,6 +261,8 @@ export function AuraLinkBuilder() {
     setCustomLinks([]);
     setSelectedAuraIds([]);
     setFeaturedAuraId(undefined);
+    setUnlistedConsents([]);
+    setPendingUnlistedId(null);
     setSeoTitle("");
     setSeoDescription("");
     setSocialPreviewImage("");
@@ -302,6 +318,8 @@ export function AuraLinkBuilder() {
     setCustomLinks(p.customLinks ?? []);
     setSelectedAuraIds(p.selectedAuraIds ?? []);
     setFeaturedAuraId(p.featuredAuraId);
+    setUnlistedConsents([]);
+    setPendingUnlistedId(null);
     setSeoTitle(p.seoTitle ?? "");
     setSeoDescription(p.seoDescription ?? "");
     setSocialPreviewImage(p.socialPreviewImage ?? "");
@@ -324,6 +342,16 @@ export function AuraLinkBuilder() {
     [slug, title, artistName],
   );
 
+  const eligibleSelectedIds = useMemo(
+    () => eligibleAuraLinkIds(selectedAuraIds, auras),
+    [selectedAuraIds, auras],
+  );
+  const previewAuras = useMemo(
+    () => auras.filter((a) => eligibleSelectedIds.includes(a.id)),
+    [auras, eligibleSelectedIds],
+  );
+  const previewFeaturedId = featuredEligibleAuraId(featuredAuraId, eligibleSelectedIds);
+
   const previewPage: AuraLinkPage = useMemo(
     () => ({
       id: "preview",
@@ -335,8 +363,8 @@ export function AuraLinkBuilder() {
       description,
       profileImageUrl: profileImageUrl || undefined,
       mode,
-      selectedAuraIds,
-      featuredAuraId,
+      selectedAuraIds: eligibleSelectedIds,
+      featuredAuraId: previewFeaturedId,
       streamingLinks,
       socialLinks,
       customLinks,
@@ -353,8 +381,8 @@ export function AuraLinkBuilder() {
       description,
       profileImageUrl,
       mode,
-      selectedAuraIds,
-      featuredAuraId,
+      eligibleSelectedIds,
+      previewFeaturedId,
       streamingLinks,
       socialLinks,
       customLinks,
@@ -438,10 +466,33 @@ export function AuraLinkBuilder() {
     );
   };
 
+  const confirmUnlistedSelection = (id: string) => {
+    const song = auras.find((a) => a.id === id);
+    if (song?.status !== "unlisted") return;
+    setPendingUnlistedId(null);
+    setSelectedAuraIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setUnlistedConsents((prev) => {
+      const key = unlistedConsentKey(id, consentDestination);
+      return prev.includes(key) ? prev : [...prev, key];
+    });
+  };
+
   const toggleAura = (id: string) => {
+    const song = auras.find((a) => a.id === id);
+    const selecting = !selectedAuraIds.includes(id);
+    if (selecting && song?.status === "unlisted") {
+      setPendingUnlistedId(id);
+      return;
+    }
+    setPendingUnlistedId(null);
     setSelectedAuraIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
+    if (!selecting) {
+      setUnlistedConsents((prev) =>
+        prev.filter((key) => key !== unlistedConsentKey(id, consentDestination)),
+      );
+    }
     setFeaturedAuraId((cur) => {
       if (cur === id) return undefined;
       // If we just selected the only Aura, feature it.
@@ -497,15 +548,17 @@ export function AuraLinkBuilder() {
 
   const totalLinks = streamingLinks.length + socialLinks.length + customLinks.length;
 
-  // Validation
-  const canPublish =
-    !uploadingCover &&
-    title.trim().length > 1 &&
-    (mode === "auras"
-      ? selectedAuraIds.length > 0
-      : mode === "streaming_links"
-        ? totalLinks > 0
-        : selectedAuraIds.length > 0 || totalLinks > 0);
+  const publishState = auraLinkPublishState({
+    mode,
+    title,
+    selectedIds: selectedAuraIds,
+    songs: auras,
+    totalLinks,
+    uploadingCover,
+    destination: consentDestination,
+    unlistedConsents,
+  });
+  const canPublish = publishState.canPublish;
 
   const [publishing, setPublishing] = useState(false);
 
@@ -515,7 +568,7 @@ export function AuraLinkBuilder() {
       return;
     }
     if (!canPublish) {
-      toast.error("Add a title and at least one link or Aura.");
+      toast.error(publishState.blockedReason ?? "Add a title and at least one link or eligible Aura.");
       return;
     }
     if (!profile?.id) {
@@ -532,6 +585,37 @@ export function AuraLinkBuilder() {
     }
     setPublishing(true);
     try {
+      const latestRows = await listMyAuras(profile.id);
+      const latestSongs = latestRows.map(mapAuraRowToSaved);
+      const becameUnlisted = songsThatBecameUnlisted(selectedAuraIds, auras, latestSongs);
+      if (becameUnlisted.length > 0) {
+        setAuras(latestSongs);
+        setUnlistedConsents((prev) =>
+          prev.filter(
+            (key) => !becameUnlisted.some((id) => key === unlistedConsentKey(id, consentDestination)),
+          ),
+        );
+        toast.error(
+          "A song became unlisted after preview. Review the refreshed preview and approve the wider exposure before saving.",
+        );
+        return;
+      }
+      setAuras(latestSongs);
+      const latestState = auraLinkPublishState({
+        mode,
+        title,
+        selectedIds: selectedAuraIds,
+        songs: latestSongs,
+        totalLinks,
+        uploadingCover,
+        destination: consentDestination,
+        unlistedConsents,
+      });
+      if (!latestState.canPublish) {
+        toast.error(latestState.blockedReason ?? "Could not save AuraLink. Please try again.");
+        return;
+      }
+      const latestPreview = publicAuraLinkSongSet(selectedAuraIds, latestSongs, featuredAuraId);
       const finalSlug = isEdit
         ? computedSlug
         : await ensureUniqueSlug(computedSlug);
@@ -547,11 +631,8 @@ export function AuraLinkBuilder() {
         description: description.trim() || undefined,
         profileImageUrl: profileImageUrl || undefined,
         mode,
-        selectedAuraIds,
-        featuredAuraId:
-          featuredAuraId && selectedAuraIds.includes(featuredAuraId)
-            ? featuredAuraId
-            : selectedAuraIds[0],
+        selectedAuraIds: latestPreview.ids,
+        featuredAuraId: latestPreview.featuredId,
         streamingLinks: streamingLinks.map((l, i) => ({ ...l, order: i })),
         socialLinks: socialLinks.map((l, i) => ({ ...l, order: i })),
         customLinks: customLinks.map((l, i) => ({ ...l, order: i })),
@@ -562,10 +643,11 @@ export function AuraLinkBuilder() {
         socialPreviewImage: socialPreviewImage || undefined,
         hideBadge: canHideBadge && hideBadge,
       };
-      if (isEdit) {
-        await updateAuraLink(id, profile.id, page);
-      } else {
-        await saveAuraLink(profile.id, page);
+      const saved = isEdit
+        ? await updateAuraLink(id, profile.id, page)
+        : await saveAuraLink(profile.id, page);
+      if (!saved) {
+        throw new Error("AuraLink save did not complete.");
       }
       await refreshSaved();
       void refreshPlan();
@@ -597,7 +679,7 @@ export function AuraLinkBuilder() {
   const onCopySaved = async (s: string) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/l/${s}`);
-      toast.success("Link copied");
+      toast.success("Artist page link copied");
     } catch {
       toast.error("Could not copy");
     }
@@ -811,9 +893,9 @@ export function AuraLinkBuilder() {
           </button>
         </div>
 
-        <div className="mt-6 grid lg:grid-cols-[1fr_360px] gap-8">
+        <div className="mt-6 grid min-w-0 lg:grid-cols-[1fr_360px] gap-8">
           {/* ----- Form column ----- */}
-          <div className={showPreview ? "hidden lg:block" : "builder-form-pad"}>
+          <div className={showPreview ? "hidden lg:block" : "builder-form-pad min-w-0 max-w-full"}>
             {/* Mode selector */}
             <Section title="What do you want to share?">
               <div className="grid sm:grid-cols-3 gap-3">
@@ -1137,6 +1219,32 @@ export function AuraLinkBuilder() {
                   </div>
                 ) : (
                   <>
+                    {pendingUnlistedId && (
+                      <div
+                        className="mb-3 max-w-full overflow-visible whitespace-normal break-words rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed"
+                        data-testid="unlisted-exposure-warning"
+                        role="status"
+                      >
+                        <p>{UNLISTED_AURALINK_WARNING}</p>
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPendingUnlistedId(null)}
+                            className="h-9 rounded-full border border-border/60 px-3 text-xs"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="confirm-unlisted-select"
+                            onClick={() => confirmUnlistedSelection(pendingUnlistedId)}
+                            className="h-9 rounded-full bg-aura-gradient px-3 text-xs font-medium text-primary-foreground"
+                          >
+                            Add unlisted song
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     <div className="grid sm:grid-cols-3 gap-3">
                       {auras.map((a) => {
                         const sel = selectedAuraIds.includes(a.id);
@@ -1189,6 +1297,12 @@ export function AuraLinkBuilder() {
                                 <div className="text-sm font-medium truncate">
                                   {a.trackTitle}
                                 </div>
+                                {a.status && (
+                                  <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                                    {AURA_STATUS_META[a.status].label}
+                                    {a.status === "draft" ? " · fans cannot play" : ""}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <div className="mt-2 flex items-center gap-1">
@@ -1204,6 +1318,49 @@ export function AuraLinkBuilder() {
                         );
                       })}
                     </div>
+
+                    {publishState.draftIds.length > 0 && (
+                      <p
+                        className="mt-3 text-xs leading-relaxed text-muted-foreground"
+                        data-testid="draft-preview-note"
+                      >
+                        Draft songs stay private. Preview and the public AuraLink only show unlisted
+                        or public songs that fans can actually play.
+                      </p>
+                    )}
+                    {publishState.missingIds.length > 0 && (
+                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                        Songs that were removed or are no longer available stay off the public page.
+                      </p>
+                    )}
+                    {publishState.unlistedIds.length > 0 && (
+                      <label
+                        className="mt-3 flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed"
+                        data-testid="unlisted-exposure-warning"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={publishState.unlistedIds.every((id) =>
+                            unlistedConsents.includes(unlistedConsentKey(id, consentDestination)),
+                          )}
+                          onChange={(e) => {
+                            const keys = publishState.unlistedIds.map((id) =>
+                              unlistedConsentKey(id, consentDestination),
+                            );
+                            setUnlistedConsents((prev) =>
+                              e.target.checked
+                                ? Array.from(new Set([...prev, ...keys]))
+                                : prev.filter((key) => !keys.includes(key)),
+                            );
+                          }}
+                          data-testid="unlisted-exposure-ack"
+                        />
+                        <span>
+                          {UNLISTED_AURALINK_WARNING} Confirm this wider exposure before publishing.
+                        </span>
+                      </label>
+                    )}
 
                     {selectedAuraIds.length > 0 && (
                       <div className="mt-4">
@@ -1227,7 +1384,7 @@ export function AuraLinkBuilder() {
                               <div
                                 key={id}
                                 className={
-                                  "flex items-center gap-2 rounded-xl border px-3 py-2 transition-all " +
+                                  "flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-xl border px-3 py-2 transition-all " +
                                   (isFeatured
                                     ? "border-foreground/30 ring-1 ring-foreground/20"
                                     : "border-border/60 bg-background/30")
@@ -1262,6 +1419,11 @@ export function AuraLinkBuilder() {
                                   </span>
                                   <span className="block text-[10px] uppercase tracking-[0.2em] text-muted-foreground truncate">
                                     {a.auraName}
+                                    {a.status && !isAuraLinkPublicEligible(a.status)
+                                      ? " · hidden from fans"
+                                      : a.status === "unlisted"
+                                        ? " · unlisted"
+                                        : ""}
                                   </span>
                                 </span>
                                 <button
@@ -1796,20 +1958,31 @@ export function AuraLinkBuilder() {
             </Section>
 
             {/* Footer actions — sit above the mobile tab bar */}
-            <div className="builder-action-bar sticky z-20 mt-10 flex w-full max-w-full flex-wrap items-center gap-2">
-              <button
-                onClick={() => setShowPreview(true)}
-                className="lg:hidden btn-ghost min-h-11"
-              >
-                <Eye className="h-4 w-4" /> Preview AuraLink
-              </button>
-              <button
-                onClick={publish}
-                disabled={!canPublish || publishing}
-                className="btn-primary ml-auto min-h-11 max-w-full disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {publishing ? "Publishing AuraLink…" : editingId ? "Update AuraLink" : "Publish AuraLink"}
-              </button>
+            <div className="builder-action-bar sticky z-20 mt-10 flex w-full max-w-full flex-col gap-2 rounded-2xl bg-background/90 p-2 backdrop-blur-md">
+              {publishState.blockedReason && (
+                <p
+                  className="px-1 text-xs leading-relaxed text-muted-foreground"
+                  data-testid="publish-blocked-reason"
+                  role="status"
+                >
+                  {publishState.blockedReason}
+                </p>
+              )}
+              <div className="flex w-full max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <button
+                  onClick={() => setShowPreview(true)}
+                  className="lg:hidden btn-ghost min-h-11"
+                >
+                  <Eye className="h-4 w-4" /> Preview AuraLink
+                </button>
+                <button
+                  onClick={publish}
+                  disabled={!canPublish || publishing}
+                  className="btn-primary min-h-11 w-full max-w-full disabled:opacity-50 disabled:cursor-not-allowed sm:ml-auto sm:w-auto"
+                >
+                  {publishing ? "Publishing AuraLink…" : editingId ? "Update AuraLink" : "Publish AuraLink"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1820,10 +1993,11 @@ export function AuraLinkBuilder() {
                 Live Preview
               </div>
               <p className="text-[10px] text-muted-foreground mb-2">
-                AuraLinks are public and shareable. Creation access is currently limited.
+                Preview matches the public page: only unlisted and public songs appear. Creation
+                access is currently limited.
               </p>
               <div className="rounded-[28px] overflow-hidden ring-1 ring-foreground/10 shadow-2xl bg-black/40 mx-auto w-full max-w-[360px]">
-                <AuraLinkView page={previewPage} auras={auras} showLogo={false} />
+                <AuraLinkView page={previewPage} auras={previewAuras} showLogo={false} />
               </div>
             </div>
           </aside>

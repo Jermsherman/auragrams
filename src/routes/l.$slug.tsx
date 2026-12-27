@@ -36,7 +36,9 @@ export const Route = createFileRoute("/l/$slug")({
       // Only public/unlisted Auras are returned — private or deleted ones are
       // silently dropped from the page.
       const rows = await getShareableAuras(page.selectedAuraIds);
-      auras = rows.map(mapAuraRowToSaved);
+      auras = rows
+        .filter((row) => row.status === "public" || row.status === "unlisted")
+        .map(mapAuraRowToSaved);
       await hydratePublicAuraAudioUrls(auras);
     }
     const { data: hidden } = await supabase.rpc("auralink_badge_hidden", { _page_id: page.id });
@@ -139,7 +141,7 @@ function PublicAuraLink() {
         await navigator.share({ title: page.title, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast.success("AuraLink copied.");
+        toast.success("Artist page link copied.");
       }
       trackPageEvent(page.id, "share");
     } catch {
@@ -152,10 +154,10 @@ function PublicAuraLink() {
       {mounted && (
         <button
           onClick={share}
-          aria-label="Share AuraLink"
+          aria-label="Share artist page"
           className="fixed top-4 right-4 z-30 inline-flex items-center gap-2 rounded-full glass px-4 h-10 text-xs"
         >
-          <Share2 className="h-4 w-4" /> Share
+          <Share2 className="h-4 w-4" /> Share artist page
         </button>
       )}
       <AuraLinkView

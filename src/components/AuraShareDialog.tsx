@@ -15,16 +15,19 @@ import { AuraShareCard, type ShareVariant } from "./AuraShareCard";
 import type { Track } from "@/lib/tracks";
 import type { AuraInsight } from "@/lib/auraInsight";
 import { computeAuraTraits } from "@/lib/auraTraits";
+import type { AuraStatus } from "@/lib/auraStatus";
+import { fanSongShareUrl } from "@/lib/auraShare";
 
 type Props = {
   track: Track;
   insight?: AuraInsight | null;
   shareUrl?: string | null;
+  auraStatus?: AuraStatus | null;
   open: boolean;
   onOpenChange: (b: boolean) => void;
 };
 
-export function AuraShareDialog({ track, insight, shareUrl, open, onOpenChange }: Props) {
+export function AuraShareDialog({ track, insight, shareUrl, auraStatus, open, onOpenChange }: Props) {
   const [variant, setVariant] = useState<ShareVariant>("story");
   const [busy, setBusy] = useState<null | "download" | "copy" | "share">(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -39,6 +42,9 @@ export function AuraShareDialog({ track, insight, shareUrl, open, onOpenChange }
 
   const auraName = insight?.auraName || track.auraName;
   const story = insight?.story ?? null;
+  const confirmedShareUrl = fanSongShareUrl(shareUrl ?? "", { status: auraStatus })
+    ? shareUrl
+    : null;
 
   const capture = async (): Promise<Blob | null> => {
     if (!ref.current) return null;
@@ -195,7 +201,8 @@ export function AuraShareDialog({ track, insight, shareUrl, open, onOpenChange }
               traits={traits}
               story={story}
               insight={insight}
-              shareUrl={shareUrl ?? null}
+              shareUrl={confirmedShareUrl ?? null}
+              auraStatus={auraStatus ?? null}
             />
           </div>
         </div>
@@ -231,6 +238,11 @@ export function AuraShareDialog({ track, insight, shareUrl, open, onOpenChange }
           {variant === "story" ? "1080×1920" : "1080×1080"} PNG · ready for
           {variant === "story" ? " Stories, Reels, TikTok" : " X, feeds"}
         </p>
+        {!confirmedShareUrl && (
+          <p className="text-center text-[11px] text-muted-foreground" data-testid="artwork-only-note">
+            Artwork only — this draft has no fan song URL.
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
