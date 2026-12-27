@@ -10,7 +10,7 @@ import type { BandsConfig } from "@/lib/auraBands";
 import { pickAuraEffect, type AuraEffect } from "@/lib/auraEffects";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 import { PlanetAura } from "./PlanetAura";
-import { planetSettingsFromStyle, usesPlanetRenderer, type VisualStyle } from "@/lib/visualStyle";
+import { planetSettingsFromStyle, usesPlanetRenderer, vividPlanetPalette, type VisualStyle } from "@/lib/visualStyle";
 
 export type AurascopeSize = "large" | "medium" | "small" | "mini";
 export type AurascopeMode = "full" | "minimal" | "card" | "story";
@@ -62,7 +62,7 @@ type Props = {
 
 const SIZE_PX: Record<AurascopeSize, number | string> = {
   large: "min(82vw, 460px)",
-  medium: 220,
+  medium: 240,
   small: 140,
   mini: 72,
 };
@@ -334,6 +334,32 @@ function AurascopeLens({
     return () => el.removeEventListener("core-yaw", onYaw);
   }, [spin.targetRef, core]);
   const radius = size === "mini" ? "rounded-[22%]" : size === "small" ? "rounded-[26%]" : "rounded-[28%]";
+
+  if (planet) {
+    const planetColors = vividPlanetPalette(colors, aura.visualStyle?.seed ?? aura.seed ?? 0);
+    return (
+      <div
+        className="relative aspect-square w-full"
+        style={{ width: dimCss, height: dimCss }}
+        aria-label={aura.auraName ? `Aura sphere of ${aura.auraName}` : "Aura sphere"}
+        data-core-shape={core}
+        data-renderer="planet-v1"
+        data-planet-float="true"
+      >
+        <PlanetAura
+          seed={aura.visualStyle?.seed ?? aura.seed ?? 0}
+          colors={planetColors}
+          settings={planetSettingsFromStyle(aura.visualStyle)}
+          analyserRef={audioAnalysisData?.analyser}
+          playing={isPlaying}
+          animate={animate && size !== "mini"}
+          staticPose={!animate || size === "mini"}
+          size="100%"
+          label={aura.auraName ? `Aura sphere of ${aura.auraName}` : "Aura sphere"}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

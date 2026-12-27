@@ -76,8 +76,9 @@ export function createPlanetRenderer(opts: {
   colors: [string, string, string];
   finish: SurfaceFinish;
   diskSize?: number;
+  canvas?: HTMLCanvasElement;
 }): PlanetRenderer {
-  const canvas = document.createElement("canvas");
+  const canvas = opts.canvas ?? document.createElement("canvas");
   const disk = document.createElement("canvas");
   let diskSize = opts.diskSize ?? 256;
   let seed = opts.seed;

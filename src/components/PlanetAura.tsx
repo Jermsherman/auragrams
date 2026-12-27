@@ -112,6 +112,7 @@ export function PlanetAura({
           colors: triple,
           finish: look.surface,
           diskSize: 192,
+          canvas,
         });
       } catch {
         setFailed(true);
@@ -127,22 +128,17 @@ export function PlanetAura({
       let fitted = false;
 
       const blit = () => {
-        const ctx = canvas.getContext("2d");
-        if (!ctx || !renderer) return;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(renderer.canvas, 0, 0, canvas.width, canvas.height);
         hostRef.current?.setAttribute("data-painted", "true");
-        const fallback = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
-        if (fallback) fallback.hidden = true;
+        const fallbackEl = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
+        if (fallbackEl) fallbackEl.hidden = true;
       };
 
       let paintOnce = (_now: number) => {};
       const fit = () => {
         if (!renderer) return;
         const css = hostRef.current?.clientWidth || 280;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const next = Math.max(2, Math.round(css * dpr));
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const next = Math.min(640, Math.max(2, Math.round(css * dpr)));
         const resized = canvas.width !== next || canvas.height !== next;
         if (resized) {
           canvas.width = next;
@@ -159,7 +155,7 @@ export function PlanetAura({
       paintOnce = (now: number) => {
         if (!renderer) return;
         if (!fitted) fit();
-        if (renderer.canvas.width !== canvas.width || renderer.canvas.height !== canvas.height) {
+        if (renderer.canvas !== canvas && (renderer.canvas.width !== canvas.width || renderer.canvas.height !== canvas.height)) {
           renderer.canvas.width = canvas.width;
           renderer.canvas.height = canvas.height;
         }

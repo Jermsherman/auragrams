@@ -11,6 +11,12 @@ import { useAudioAnalyser } from "@/hooks/useAudioAnalyser";
 import type { SavedAura } from "@/lib/farm";
 import { getAuraPlayback } from "@/lib/audioStorage";
 
+/** Hide a second title when the Aura name repeats the song title. */
+export function distinctAuraLabel(auraName: string | undefined, trackTitle: string): string | null {
+  if (!auraName || auraName === trackTitle) return null;
+  return auraName;
+}
+
 function fmt(t: number) {
   if (!isFinite(t) || t <= 0) return "0:00";
   const m = Math.floor(t / 60);
@@ -194,7 +200,9 @@ export function AuraLinkAuraCard({
             />
           </div>
           <div className="text-center min-w-0 max-w-full">
-            <div className="text-[10px] uppercase tracking-[0.28em] opacity-70">{aura.auraName}</div>
+            {distinctAuraLabel(aura.auraName, aura.trackTitle) && (
+              <div className="text-[10px] uppercase tracking-[0.28em] opacity-70">{aura.auraName}</div>
+            )}
             <div className="mt-1 text-base font-medium truncate max-w-[280px]">{aura.trackTitle}</div>
             {aura.artistName && (
               <div className="text-xs opacity-70 truncate max-w-[280px]">{aura.artistName}</div>
@@ -285,10 +293,12 @@ export function AuraLinkAuraCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium truncate">{aura.trackTitle}</div>
-            <div className="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate">
-              {aura.auraName}
-              {selected ? " · Featured" : ""}
-            </div>
+            {(selected || distinctAuraLabel(aura.auraName, aura.trackTitle)) && (
+              <div className="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate">
+                {distinctAuraLabel(aura.auraName, aura.trackTitle) ?? ""}
+                {selected ? `${distinctAuraLabel(aura.auraName, aura.trackTitle) ? " · " : ""}Featured` : ""}
+              </div>
+            )}
           </div>
         </button>
       ) : (
@@ -315,9 +325,11 @@ export function AuraLinkAuraCard({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] uppercase tracking-[0.22em] opacity-70 truncate">
-                {aura.auraName}
-              </div>
+              {distinctAuraLabel(aura.auraName, aura.trackTitle) && (
+                <div className="text-[10px] uppercase tracking-[0.22em] opacity-70 truncate">
+                  {aura.auraName}
+                </div>
+              )}
               <div className="text-sm font-medium truncate">{aura.trackTitle}</div>
               {hasAudio && (
                 <div className="mt-1.5 flex items-center gap-2">

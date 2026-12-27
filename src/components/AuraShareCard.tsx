@@ -45,6 +45,7 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
   const c2 = colors?.accent ?? colors?.swatches?.[2] ?? p.stops[2];
 
   const isStory = variant === "story";
+  const planet = visualStyle?.version === "planet-v1" || visualStyle?.renderer === "planet-v1";
   // Reference pixel dimensions — captured 1:1 by html-to-image.
   const W = isStory ? 1080 : 1080;
   const H = isStory ? 1920 : 1080;
@@ -103,18 +104,27 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
       <div
         className="absolute left-1/2 -translate-x-1/2"
         style={{
-          top: isStory ? 200 : 150,
-          width: isStory ? 640 : 460,
-          height: isStory ? 640 : 460,
+          top: planet ? (isStory ? 250 : 168) : isStory ? 200 : 150,
+          width: planet ? (isStory ? 860 : 620) : isStory ? 640 : 460,
+          height: planet ? (isStory ? 860 : 620) : isStory ? 640 : 460,
         }}
       >
         <Aurascope
-          aura={{ palette, colors, auraName, artistName: artist, coreShape: normalizeCoreShape(coreShape), visualStyle }}
+          aura={{
+            palette,
+            colors,
+            auraName,
+            artistName: artist,
+            seed: visualStyle?.seed,
+            coreShape: normalizeCoreShape(coreShape),
+            visualStyle,
+          }}
           size="large"
           mode="minimal"
           showLabel={false}
           animate={false}
-          className="w-full h-full"
+          dimension={planet ? (isStory ? "860px" : "620px") : undefined}
+          className="h-full w-full"
         />
       </div>
 

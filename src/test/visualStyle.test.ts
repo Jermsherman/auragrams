@@ -11,6 +11,7 @@ import {
   readVisualStyle,
   usesPlanetRenderer,
   visualStylePayload,
+  vividPlanetPalette,
 } from "@/lib/visualStyle";
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -93,6 +94,20 @@ function cloudRow(over: Partial<CloudAuraRow> = {}): CloudAuraRow {
 describe("versioned visual style", () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it("lifts the gray neutral palette into a vivid planet triad", () => {
+    const lifted = vividPlanetPalette(
+      { primary: "#4b5967", secondary: "#3f4b59", accent: "#736e70" },
+      101,
+    );
+    expect(lifted).not.toEqual(["#4b5967", "#3f4b59", "#736e70"]);
+    expect(lifted[0]).toMatch(/^#[0-9a-f]{6}$/i);
+    const kept = vividPlanetPalette(
+      { primary: "#ffc37c", secondary: "#fb507d", accent: "#7436b9" },
+      41,
+    );
+    expect(kept[0].toLowerCase()).toBe("#ffc37c");
   });
 
   it("treats a missing version as the legacy renderer", () => {

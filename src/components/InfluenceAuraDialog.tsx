@@ -272,7 +272,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         else onOpenChange(true);
       }}
     >
-      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 w-[calc(100vw-1.5rem)] max-w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 max-h-[90vh] overflow-x-hidden overflow-y-auto">
+      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 flex w-[calc(100vw-1.5rem)] max-w-[min(56rem,calc(100vw-1.5rem))] -translate-x-1/2 max-h-[90vh] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl tracking-tight">
             <span className="text-aura-gradient">Edit Aura details</span>
@@ -282,8 +282,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid md:grid-cols-[1fr_220px] gap-5 mt-2">
-          <div className="order-2 space-y-5 md:order-1">
+        <div className="mt-2 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_260px] md:grid-rows-1">
+          <div className="order-2 min-h-0 space-y-5 overflow-y-auto pr-1 md:order-1">
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
                 Mood
@@ -313,40 +313,9 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             />
 
             {!usesPlanetRenderer(track.visualStyle, track.coreShape) && (
-              <div className="space-y-2" data-testid="preview-new-sphere">
-                <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Preview new sphere</h3>
-                <p className="text-xs text-muted-foreground">
-                  Compare Original and New at the same playhead. Nothing is written until you save.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    data-testid="preview-original"
-                    className={`min-h-11 rounded-full border px-3 text-xs ${!previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
-                    onClick={() => {
-                      pushHistory();
-                      setPreviewNew(false);
-                      setCoreShape(normalizeCoreShape(track.coreShape));
-                      setVisualStyle(track.visualStyle);
-                    }}
-                  >
-                    Original
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="preview-new"
-                    className={`min-h-11 rounded-full border px-3 text-xs ${previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
-                    onClick={() => {
-                      pushHistory();
-                      setPreviewNew(true);
-                      setCoreShape("sphere");
-                      setPlanetSettings(planetSettingsFromStyle(track.visualStyle) ?? DEFAULT_PLANET_SETTINGS);
-                    }}
-                  >
-                    New
-                  </button>
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Compare Original and New at the same playhead. Nothing is written until you save.
+              </p>
             )}
 
             {(previewNew || usesPlanetRenderer(visualStyle, coreShape)) && (
@@ -453,13 +422,43 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             </div>
           </div>
 
-          <aside className="order-1 space-y-3 text-center md:order-2 md:sticky md:top-0 md:self-start">
+          <aside className="order-1 shrink-0 space-y-3 bg-card/95 py-2 text-center md:order-2 md:self-start" data-testid="edit-preview-pin">
             <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
               Live preview
             </div>
             <div className="grid place-items-center">
-              <Aurascope aura={previewAura} size="small" mode="card" showLabel={false} spinnable />
+              <Aurascope aura={previewAura} size="medium" dimension="min(52vw, 200px)" mode="card" showLabel={false} spinnable />
             </div>
+            {!usesPlanetRenderer(track.visualStyle, track.coreShape) && (
+              <div className="flex justify-center gap-2" data-testid="preview-new-sphere">
+                <button
+                  type="button"
+                  data-testid="preview-original"
+                  className={`min-h-11 rounded-full border px-3 text-xs ${!previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
+                  onClick={() => {
+                    pushHistory();
+                    setPreviewNew(false);
+                    setCoreShape(normalizeCoreShape(track.coreShape));
+                    setVisualStyle(track.visualStyle);
+                  }}
+                >
+                  Original
+                </button>
+                <button
+                  type="button"
+                  data-testid="preview-new"
+                  className={`min-h-11 rounded-full border px-3 text-xs ${previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
+                  onClick={() => {
+                    pushHistory();
+                    setPreviewNew(true);
+                    setCoreShape("sphere");
+                    setPlanetSettings(planetSettingsFromStyle(track.visualStyle) ?? DEFAULT_PLANET_SETTINGS);
+                  }}
+                >
+                  New
+                </button>
+              </div>
+            )}
             <div>
               <div className="font-display text-lg">
                 <span className="text-aura-gradient">{preview.auraName}</span>

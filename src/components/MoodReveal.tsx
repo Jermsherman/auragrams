@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { Aurascope } from "@/components/Aurascope";
 import { MoodPicker } from "@/components/MoodPicker";
@@ -75,6 +75,7 @@ export function MoodReveal({
   seed,
   coreShape,
   visualStyle,
+  children,
 }: {
   audio: File | null;
   audioUrl: string | null;
@@ -95,6 +96,7 @@ export function MoodReveal({
   seed: number;
   coreShape?: CoreShape | unknown;
   visualStyle?: VisualStyle;
+  children?: ReactNode;
 }) {
   const [view, setView] = useState<View>("ready");
   const [withMood, setWithMood] = useState(true);
@@ -183,7 +185,7 @@ export function MoodReveal({
   };
 
   return (
-    <div className="space-y-4 pb-[calc(var(--mobile-nav-clearance)+0.5rem)] md:pb-2" data-testid="mood-reveal">
+    <div className="pb-[calc(var(--mobile-nav-clearance)+0.5rem)] md:pb-2 lg:grid lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] lg:items-start lg:gap-8" data-testid="mood-reveal">
       {audioUrl && (
         <audio
           ref={audioRef}
@@ -194,7 +196,10 @@ export function MoodReveal({
         />
       )}
 
-      <div className="flex flex-col items-center gap-3">
+      <div
+        data-testid="shape-preview-pin"
+        className="sticky top-2 z-20 mb-4 flex flex-col items-center gap-3 rounded-3xl bg-background/90 py-2 lg:top-24 lg:mb-0"
+      >
         <Aurascope
           aura={{
             id: "create-preview",
@@ -208,7 +213,7 @@ export function MoodReveal({
             coreShape: normalizeCoreShape(coreShape),
             visualStyle,
           }}
-          size="small"
+          size="medium"
           mode="card"
           showLabel={false}
           animate={!analyzing && (playing || !reduced)}
@@ -222,6 +227,7 @@ export function MoodReveal({
         </div>
       </div>
 
+      <div className="space-y-4">
       {analyzing && (
         <p className="text-center text-xs text-muted-foreground" role="status">
           Listening for details…
@@ -532,6 +538,8 @@ export function MoodReveal({
           </div>
         </div>
       )}
+      {children}
+      </div>
     </div>
   );
 }

@@ -119,8 +119,10 @@ export function PlanetStyleControls({
         </div>
       </div>
 
-      <div>
-        <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Finish</h3>
+      <details className="rounded-2xl border border-border/60 px-3 py-2" data-testid="finish-section">
+        <summary className="cursor-pointer text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
+          Finish · {settings.surface} / {settings.ring} / {settings.glow} / {settings.motion}
+        </summary>
         <div className="mt-3 space-y-3">
           {FINISH_GROUPS.map((group) => (
             <fieldset key={group.key}>
@@ -147,10 +149,12 @@ export function PlanetStyleControls({
             </fieldset>
           ))}
         </div>
-      </div>
+      </details>
 
-      <div>
-        <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Reactivity</h3>
+      <details className="rounded-2xl border border-border/60 px-3 py-2" data-testid="reactivity-section">
+        <summary className="cursor-pointer text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
+          Reactivity
+        </summary>
         <div className="mt-3 space-y-3">
           {REACT_GROUPS.map((group) => {
             const current = nearestStep(settings.react[group.key]);
@@ -183,7 +187,7 @@ export function PlanetStyleControls({
             );
           })}
         </div>
-      </div>
+      </details>
     </div>
   );
 }

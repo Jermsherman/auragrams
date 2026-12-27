@@ -53,7 +53,7 @@ import { CoreShapeSelector } from "@/components/CoreShapeSelector";
 import { PlanetStyleControls } from "@/components/PlanetStyleControls";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
-import { defaultPlanetVisualStyle } from "@/lib/visualStyle";
+import { defaultPlanetVisualStyle, vividPlanetAuraColors } from "@/lib/visualStyle";
 
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { RawAuraRecorder } from "@/components/RawAuraRecorder";
@@ -540,6 +540,7 @@ function CreatePage() {
               settings: planetSettings,
             }),
             ...aura,
+            colors: vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors,
           };
           saveTrack(track);
           const saved = saveAuraFromTrack(track);
@@ -624,6 +625,7 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence,
         detectedEnergy: features?.energy,
         ...aura,
+        colors: vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors,
         // A tempo band is only kept when the tempo itself was measured.
         tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
         audioIdentity: audioId,
@@ -716,7 +718,7 @@ function CreatePage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Nav showCta={false} />
-      <main className="flex-1 mx-auto w-full max-w-xl px-4 sm:px-8 py-8 sm:py-16 pb-[calc(var(--mobile-nav-clearance)+6.5rem)] sm:pb-20 scroll-pb-[calc(var(--mobile-nav-clearance)+1rem)]">
+      <main className="flex-1 mx-auto w-full max-w-xl px-4 sm:px-8 py-8 sm:py-16 pb-[calc(var(--mobile-nav-clearance)+6.5rem)] sm:pb-20 scroll-pb-[calc(var(--mobile-nav-clearance)+1rem)] lg:max-w-5xl">
         <div className="text-center animate-fade-up">
           <h1 className="font-display text-4xl sm:text-5xl">
             {mode === "auracle" ? (
@@ -751,7 +753,7 @@ function CreatePage() {
           </div>
         )}
 
-        <div className="mt-7 space-y-5 animate-fade-up sm:mt-9">
+        <div className="mt-7 space-y-5 sm:mt-9">
           {/* Mode toggle — only show if any alt mode is enabled */}
           {(flags.enableRawRecording || (flags.enableAuracle && !isGuest)) && (
             <div className={`glass rounded-full p-1 grid text-sm gap-0.5`} style={{ gridTemplateColumns: `repeat(${1 + (flags.enableRawRecording ? 1 : 0) + (flags.enableAuracle && !isGuest ? 1 : 0)}, minmax(0,1fr))` }}>
@@ -1046,6 +1048,7 @@ function CreatePage() {
               <StepSection
                 number="3"
                 title="Shape the Aura"
+                plain
                 description={
                   flags.enableShapeAura
                     ? "Reveal words from the sound, keep only what fits, or continue without moods."
@@ -1077,19 +1080,7 @@ function CreatePage() {
                       seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
                       settings: planetSettings,
                     })}
-                  />
-                ) : (
-                <MoodPicker
-                  value={moods}
-                  onChange={setMoods}
-                  glowColor={preview.colors?.glow}
-                  onDetect={handleDetectMood}
-                  detectLabel={moods.length > 0 ? "Re-detect" : "Detect Mood"}
-                  canDetect={canDetect}
-                  compact
-                />
-                )}
-
+                  >
                 <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
                   <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
                   <PlanetStyleControls
@@ -1131,6 +1122,65 @@ function CreatePage() {
 
                 {flags.enableColorInfluence && (
                   <ColorInfluence value={colorInfluence} onChange={setColorInfluence} />
+                )}
+                  </MoodReveal>
+                ) : (
+                <MoodPicker
+                  value={moods}
+                  onChange={setMoods}
+                  glowColor={preview.colors?.glow}
+                  onDetect={handleDetectMood}
+                  detectLabel={moods.length > 0 ? "Re-detect" : "Detect Mood"}
+                  canDetect={canDetect}
+                  compact
+                />
+                )}
+
+                {!flags.enableShapeAura && (
+                  <>
+                <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
+                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
+                  <PlanetStyleControls
+                    settings={planetSettings}
+                    lookId={planetLookId}
+                    onLook={(id, settings) => {
+                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetLookId(id);
+                      setPlanetSettings(settings);
+                    }}
+                    onChange={(next) => {
+                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetLookId(null);
+                      setPlanetSettings(next);
+                    }}
+                  />
+                  {planetHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-xs underline-offset-4 hover:underline"
+                      onClick={() => {
+                        const prev = planetHistory[planetHistory.length - 1];
+                        setPlanetHistory((stack) => stack.slice(0, -1));
+                        if (prev) setPlanetSettings(prev);
+                      }}
+                    >
+                      Undo look
+                    </button>
+                  )}
+                </div>
+
+                <BandCustomizer
+                  value={bands}
+                  onChange={setBands}
+                  swatches={preview.colors?.swatches}
+                  hasVocals={hasVocals}
+                  onHasVocalsChange={setHasVocals}
+                />
+
+                {flags.enableColorInfluence && (
+                  <ColorInfluence value={colorInfluence} onChange={setColorInfluence} />
+                )}
+                  </>
                 )}
 
                 {!flags.enableShapeAura && (
@@ -1309,14 +1359,16 @@ function StepSection({
   title,
   description,
   children,
+  plain = false,
 }: {
   number: string;
   title: string;
   description: string;
   children: React.ReactNode;
+  plain?: boolean;
 }) {
   return (
-    <section className="glass-card rounded-2xl p-4 sm:p-6">
+    <section className={plain ? "rounded-2xl border border-border/60 bg-background/50 p-4 sm:p-6" : "glass-card rounded-2xl p-4 sm:p-6"}>
       <div className="mb-5 flex items-start gap-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border/70 bg-background/40 text-xs font-medium text-foreground">
           {number}

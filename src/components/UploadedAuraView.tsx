@@ -43,6 +43,7 @@ import { songMoments } from "@/lib/songMoments";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 import { persistReturnPath } from "@/lib/authReturnPath";
+import { vividPlanetPalette } from "@/lib/visualStyle";
 import { persistClaimIntent } from "@/lib/guestClaim";
 import {
   approvedPublicWords,
@@ -157,9 +158,15 @@ export function UploadedAuraView({
   ].filter((x): x is string => !!x);
   // The serial only ever comes from this track's own saved audio identity.
   const serial = track.audioIdentity?.serial ?? null;
+  const planetSwatches =
+    track.visualStyle?.version === "planet-v1"
+      ? vividPlanetPalette(track.colors, track.visualStyle.seed ?? track.seed)
+      : null;
   const swatches = Array.from(
     new Set(
-      (track.colors?.swatches?.length
+      (planetSwatches
+        ? planetSwatches
+        : track.colors?.swatches?.length
         ? track.colors.swatches
         : track.colors
           ? [track.colors.primary, track.colors.secondary, track.colors.accent]
@@ -256,7 +263,7 @@ export function UploadedAuraView({
 
           <div
             className={cn(
-              "grid place-items-center py-3 [--scope:min(70vw,36svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(36vw,62svh,470px)]",
+              "grid place-items-center py-3 [--scope:min(86vw,46svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(42vw,68svh,560px)]",
               reveal ? "animate-orb-ignite" : "animate-fade-up",
             )}
           >

@@ -3,9 +3,11 @@
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import {
   DEFAULT_PLANET_SETTINGS,
+  PLANET_LOOKS,
   normalizePlanetSettings,
   type PlanetAuraSettings,
 } from "./planetAura";
+import type { AuraPalette } from "./aura";
 
 export const PLANET_RENDERER_VERSION = "planet-v1" as const;
 
@@ -105,6 +107,75 @@ export function legacyClientArtwork(input: {
     seed: input.seed ?? input.visualStyle?.seed ?? 0,
     coreShape: normalizeCoreShape(input.coreShape ?? input.visualStyle?.coreShape),
     colors: input.colors ?? null,
+  };
+}
+
+function hexSaturation(hex: string): number {
+  const raw = hex.replace("#", "");
+  if (raw.length < 6) return 0;
+  const r = parseInt(raw.slice(0, 2), 16) / 255;
+  const g = parseInt(raw.slice(2, 4), 16) / 255;
+  const b = parseInt(raw.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === 0) return 0;
+  return (max - min) / max;
+}
+
+function boostHex(hex: string, minSat: number): string {
+  const raw = hex.replace("#", "");
+  if (raw.length < 6) return hex;
+  let r = parseInt(raw.slice(0, 2), 16) / 255;
+  let g = parseInt(raw.slice(2, 4), 16) / 255;
+  let b = parseInt(raw.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const sat = max === 0 ? 0 : (max - min) / max;
+  if (sat >= minSat || max === 0) return hex.startsWith("#") ? hex : `#${raw}`;
+  const mid = (max + min) / 2;
+  const scale = minSat / Math.max(sat, 0.001);
+  const lift = (channel: number) => Math.max(0, Math.min(1, mid + (channel - mid) * scale));
+  r = lift(r);
+  g = lift(g);
+  b = lift(b);
+  const to = (channel: number) => Math.round(channel * 255).toString(16).padStart(2, "0");
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+/**
+ * Planet-v1 needs a vivid triad. Songs with no moods currently save the gray
+ * neutral palette, which paints a dull planet. Lift that palette for the
+ * planet renderer only; legacy orbs keep the saved colors.
+ */
+export function vividPlanetPalette(
+  colors: Pick<AuraPalette, "primary" | "secondary" | "accent"> | null | undefined,
+  seed: number,
+): [string, string, string] {
+  const primary = colors?.primary ?? "#ffc37c";
+  const secondary = colors?.secondary ?? "#fb507d";
+  const accent = colors?.accent ?? "#7436b9";
+  const avg = (hexSaturation(primary) + hexSaturation(secondary) + hexSaturation(accent)) / 3;
+  if (avg < 0.28) {
+    const look = PLANET_LOOKS[Math.abs(seed) % PLANET_LOOKS.length] ?? PLANET_LOOKS[0];
+    return [...look.colors];
+  }
+  return [boostHex(primary, 0.42), boostHex(secondary, 0.42), boostHex(accent, 0.42)];
+}
+
+export function vividPlanetAuraColors(
+  colors: AuraPalette | null | undefined,
+  seed: number,
+): AuraPalette | undefined {
+  if (!colors) return colors ?? undefined;
+  const [primary, secondary, accent] = vividPlanetPalette(colors, seed);
+  return {
+    ...colors,
+    primary,
+    secondary,
+    accent,
+    glow: primary,
+    particle: secondary,
+    swatches: [primary, secondary, accent, ...(colors.swatches ?? []).slice(3)],
   };
 }
 
