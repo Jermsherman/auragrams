@@ -51,9 +51,10 @@ import { DEFAULT_BANDS, type BandsConfig } from "@/lib/auraBands";
 import { Aurascope } from "@/components/Aurascope";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
 import { PlanetStyleControls } from "@/components/PlanetStyleControls";
+import { LookChoice } from "@/components/LookChoice";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
-import { defaultPlanetVisualStyle, vividPlanetAuraColors } from "@/lib/visualStyle";
+import { defaultOrbVisualStyle, defaultPlanetVisualStyle, vividPlanetAuraColors, vividPlanetPalette } from "@/lib/visualStyle";
 
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { RawAuraRecorder } from "@/components/RawAuraRecorder";
@@ -129,6 +130,7 @@ function CreatePage() {
   const [bands, setBands] = useState<BandsConfig>(DEFAULT_BANDS);
   const [coreShape, setCoreShape] = useState<CoreShape>("sphere");
   const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(DEFAULT_PLANET_SETTINGS);
+  const [lookChoice, setLookChoice] = useState<"orb" | "planet">("planet");
   const [planetLookId, setPlanetLookId] = useState<string | null>(null);
   const [planetHistory, setPlanetHistory] = useState<PlanetAuraSettings[]>([]);
   const [drag, setDrag] = useState(false);
@@ -535,12 +537,19 @@ function CreatePage() {
             audioDurationSeconds: uploaded?.durationSeconds ?? undefined,
             uploadStatus: uploaded ? ("complete" as const) : ("failed" as const),
             coreShape: "sphere" as const,
-            visualStyle: defaultPlanetVisualStyle({
-              seed: seedFromId(id),
-              settings: planetSettings,
-            }),
+            visualStyle: lookChoice === "planet"
+              ? defaultPlanetVisualStyle({
+                  seed: seedFromId(id),
+                  settings: planetSettings,
+                })
+              : defaultOrbVisualStyle({
+                  seed: seedFromId(id),
+                  settings: planetSettings,
+                }),
             ...aura,
-            colors: vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors,
+            colors: lookChoice === "planet"
+              ? vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors
+              : aura.colors,
           };
           saveTrack(track);
           const saved = saveAuraFromTrack(track);
@@ -612,11 +621,17 @@ function CreatePage() {
         hasVocals,
         bands,
         coreShape: "sphere" as const,
-        visualStyle: defaultPlanetVisualStyle({
-          seed: audioId.seed % 360,
-          palette: aura.palette,
-          settings: planetSettings,
-        }),
+        visualStyle: lookChoice === "planet"
+          ? defaultPlanetVisualStyle({
+              seed: audioId.seed % 360,
+              palette: aura.palette,
+              settings: planetSettings,
+            })
+          : defaultOrbVisualStyle({
+              seed: audioId.seed % 360,
+              palette: aura.palette,
+              settings: planetSettings,
+            }),
         createdAt: Date.now(),
         moods: savedMoods,
         detectedKey: detectedKeyStr ?? undefined,
@@ -625,7 +640,9 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence,
         detectedEnergy: features?.energy,
         ...aura,
-        colors: vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors,
+        colors: lookChoice === "planet"
+          ? vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors
+          : aura.colors,
         // A tempo band is only kept when the tempo itself was measured.
         tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
         audioIdentity: audioId,
@@ -1076,16 +1093,21 @@ function CreatePage() {
                     hasVocals={hasVocals}
                     seed={audioId ? audioId.seed % 360 : seedFromId("create-preview")}
                     coreShape={coreShape}
-                    visualStyle={defaultPlanetVisualStyle({
-                      seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
-                      settings: planetSettings,
-                    })}
+                    visualStyle={lookChoice === "planet"
+                      ? defaultPlanetVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        })
+                      : undefined}
+                    previewExtra={<LookChoice value={lookChoice} onChange={setLookChoice} />}
                   >
                 <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
                   <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
+                  {lookChoice === "planet" && (
                   <PlanetStyleControls
                     settings={planetSettings}
                     lookId={planetLookId}
+                    songColors={vividPlanetPalette(preview.colors, audioId ? audioId.seed % 360 : 0)}
                     onLook={(id, settings) => {
                       setPlanetHistory((prev) => [...prev, planetSettings]);
                       setPlanetLookId(id);
@@ -1097,6 +1119,7 @@ function CreatePage() {
                       setPlanetSettings(next);
                     }}
                   />
+                  )}
                   {planetHistory.length > 0 && (
                     <button
                       type="button"
@@ -1112,6 +1135,7 @@ function CreatePage() {
                   )}
                 </div>
 
+                {lookChoice === "orb" && (
                 <BandCustomizer
                   value={bands}
                   onChange={setBands}
@@ -1119,6 +1143,7 @@ function CreatePage() {
                   hasVocals={hasVocals}
                   onHasVocalsChange={setHasVocals}
                 />
+                )}
 
                 {flags.enableColorInfluence && (
                   <ColorInfluence value={colorInfluence} onChange={setColorInfluence} />

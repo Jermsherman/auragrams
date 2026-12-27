@@ -336,10 +336,11 @@ function AurascopeLens({
   const radius = size === "mini" ? "rounded-[22%]" : size === "small" ? "rounded-[26%]" : "rounded-[28%]";
 
   if (planet) {
-    const planetColors = vividPlanetPalette(colors, aura.visualStyle?.seed ?? aura.seed ?? 0);
+    const planetSettings = planetSettingsFromStyle(aura.visualStyle);
+    const planetColors = planetSettings.colors ?? vividPlanetPalette(colors, aura.visualStyle?.seed ?? aura.seed ?? 0);
     return (
       <div
-        className="relative aspect-square w-full"
+        className="relative aspect-square w-full overflow-visible"
         style={{ width: dimCss, height: dimCss }}
         aria-label={aura.auraName ? `Aura sphere of ${aura.auraName}` : "Aura sphere"}
         data-core-shape={core}
@@ -349,7 +350,7 @@ function AurascopeLens({
         <PlanetAura
           seed={aura.visualStyle?.seed ?? aura.seed ?? 0}
           colors={planetColors}
-          settings={planetSettingsFromStyle(aura.visualStyle)}
+          settings={planetSettings}
           analyserRef={audioAnalysisData?.analyser}
           playing={isPlaying}
           animate={animate && size !== "mini"}

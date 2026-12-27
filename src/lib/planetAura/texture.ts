@@ -39,23 +39,34 @@ function noiseFactory(seed: number) {
 }
 
 /** Equirectangular RGB texture seeded from the song. Same seed + finish always matches. */
+export type TextureTune = {
+  scale?: number;
+  contrast?: number;
+  shift?: number;
+};
+
 export function buildSurfaceTexture(
   seed: number,
   colors: [string, string, string],
   finish: SurfaceFinish,
+  tune: TextureTune = {},
 ): Uint8ClampedArray {
-  const { rng, fbm } = noiseFactory(seed >>> 0);
+  const scale = typeof tune.scale === "number" && Number.isFinite(tune.scale) ? tune.scale : 1;
+  const contrast = typeof tune.contrast === "number" && Number.isFinite(tune.contrast) ? tune.contrast : 1;
+  const shift = typeof tune.shift === "number" && Number.isFinite(tune.shift) ? Math.round(tune.shift) : 0;
+  const { rng, fbm } = noiseFactory(((seed >>> 0) + Math.imul(shift, 2654435761)) >>> 0);
+  const freq = 1 / Math.max(0.2, scale);
   const cols = ["#0a041b", colors[2], colors[1], colors[0], "#fffbe7"].map(parseHex);
   const pixels = new Uint8ClampedArray(TEXTURE_W * TEXTURE_H * 3);
   const phase = rng() * tau;
 
   for (let i = 0; i < TEXTURE_W; i++) {
     const angle = (tau * i) / TEXTURE_W;
-    const x = Math.cos(angle) * 2.1;
-    const y = Math.sin(angle) * 2.1;
+    const x = Math.cos(angle) * 2.1 * freq;
+    const y = Math.sin(angle) * 2.1 * freq;
     for (let j = 0; j < TEXTURE_H; j++) {
       const lat = ((j - TEXTURE_H / 2) / TEXTURE_H) * Math.PI;
-      const v = lat * 3.6 + 0.9 * Math.sin(angle + phase);
+      const v = (lat * 3.6 + 0.9 * Math.sin(angle + phase)) * freq;
       const a = fbm(x + 0.45 * v, y + 0.91 * v);
       const b = fbm(y + 0.75 * v + 2 * a, 7 + x - 0.6 * v + a);
       const w = v + 1.5 * a + 0.72 * b;
@@ -83,6 +94,7 @@ export function buildSurfaceTexture(
           0.9999,
         );
       }
+      value = clamp(0.5 + (value - 0.5) * contrast, 0, 0.9999);
       const scaled = value * 4;
       const k = Math.floor(scaled);
       const t = scaled - k;

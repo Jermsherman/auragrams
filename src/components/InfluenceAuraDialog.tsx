@@ -18,12 +18,15 @@ import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
 import { PlanetStyleControls } from "@/components/PlanetStyleControls";
+import { LookChoice } from "@/components/LookChoice";
 import { BandCustomizer } from "@/components/BandCustomizer";
 import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
 import {
+  defaultOrbVisualStyle,
   defaultPlanetVisualStyle,
   planetSettingsFromStyle,
   usesPlanetRenderer,
+  vividPlanetPalette,
   type VisualStyle,
 } from "@/lib/visualStyle";
 import { DEFAULT_BANDS, resolveBands, type BandsConfig } from "@/lib/auraBands";
@@ -65,7 +68,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(
     planetSettingsFromStyle(track.visualStyle),
   );
-  const [previewNew, setPreviewNew] = useState(false);
+  const [previewNew, setPreviewNew] = useState(usesPlanetRenderer(track.visualStyle, track.coreShape));
   const [lookId, setLookId] = useState<string | null>(null);
   const [history, setHistory] = useState<
     { coreShape: CoreShape; visualStyle?: VisualStyle; planetSettings: PlanetAuraSettings; previewNew: boolean }[]
@@ -96,7 +99,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setCoreShape(normalizeCoreShape(track.coreShape));
     setVisualStyle(track.visualStyle);
     setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
-    setPreviewNew(false);
+    setPreviewNew(usesPlanetRenderer(track.visualStyle, track.coreShape));
     setLookId(null);
     setHistory([]);
     setBands(resolveBands(track.bands, DEFAULT_BANDS));
@@ -123,6 +126,16 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
 
   const previewVibe = preview.vibeDescription;
 
+  const previewPlanet = coreShape === "sphere" && (previewNew || usesPlanetRenderer(visualStyle, coreShape));
+  const previewStyle =
+    coreShape !== "sphere"
+      ? visualStyle
+      : previewPlanet
+        ? defaultPlanetVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
+        : track.visualStyle || visualStyle
+          ? defaultOrbVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
+          : undefined;
+
   const previewAura = {
     id: track.id,
     palette: preview.palette,
@@ -135,9 +148,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     coreShape,
     bands,
     hasVocals,
-    visualStyle: previewNew || usesPlanetRenderer(visualStyle, coreShape)
-      ? defaultPlanetVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
-      : visualStyle,
+    visualStyle: previewStyle,
   };
 
   const pushHistory = () => {
@@ -148,7 +159,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setCoreShape(cancelCoreShapeEdit(track));
     setVisualStyle(track.visualStyle);
     setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
-    setPreviewNew(false);
+    setPreviewNew(usesPlanetRenderer(track.visualStyle, track.coreShape));
     setSaveError(null);
     onOpenChange(false);
   };
@@ -160,7 +171,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setCoreShape(normalizeCoreShape(backup.coreShape));
     setVisualStyle(backup.visualStyle);
     setPlanetSettings(planetSettingsFromStyle(backup.visualStyle));
-    setPreviewNew(false);
+    setPreviewNew(usesPlanetRenderer(backup.visualStyle, backup.coreShape));
   };
 
   const handleSave = async () => {
@@ -185,15 +196,23 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         visibilityMode: identity.mode,
         coreShape: normalizeCoreShape(coreShape),
         visualStyle:
-          previewNew || usesPlanetRenderer(visualStyle, coreShape)
-            ? defaultPlanetVisualStyle({
-                seed: track.seed,
-                palette: preview.palette,
-                settings: planetSettings,
-              })
-            : visualStyle,
+          coreShape !== "sphere"
+            ? (visualStyle ?? track.visualStyle)
+            : previewPlanet
+              ? defaultPlanetVisualStyle({
+                  seed: track.seed,
+                  palette: preview.palette,
+                  settings: planetSettings,
+                })
+              : previewStyle
+                ? defaultOrbVisualStyle({
+                    seed: track.seed,
+                    palette: preview.palette,
+                    settings: planetSettings,
+                  })
+                : undefined,
         previousArtwork:
-          previewNew && !usesPlanetRenderer(track.visualStyle, track.coreShape)
+          !usesPlanetRenderer(track.visualStyle, track.coreShape) && previewPlanet
             ? { coreShape: normalizeCoreShape(track.coreShape), visualStyle: track.visualStyle }
             : track.previousArtwork,
         bands,
@@ -278,7 +297,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             <span className="text-aura-gradient">Edit Aura details</span>
           </DialogTitle>
           <DialogDescription>
-            Reshape mood, core, color, vibe, and identity. Changes update the Aura everywhere.
+            Choose Orb or Planet, then reshape mood, look, vibe, and identity. Changes update the Aura everywhere.
           </DialogDescription>
         </DialogHeader>
 
@@ -312,24 +331,11 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               }}
             />
 
-            {!usesPlanetRenderer(track.visualStyle, track.coreShape) && (
-              <p className="text-xs text-muted-foreground">
-                Compare Original and New at the same playhead. Nothing is written until you save.
-              </p>
-            )}
-
-            {(previewNew || usesPlanetRenderer(visualStyle, coreShape)) && (
+            {previewPlanet && (
               <PlanetStyleControls
                 settings={planetSettings}
                 lookId={lookId}
-                showOriginal={!usesPlanetRenderer(track.visualStyle, track.coreShape)}
-                originalActive={!previewNew}
-                onOriginal={() => {
-                  pushHistory();
-                  setPreviewNew(false);
-                  setCoreShape(normalizeCoreShape(track.coreShape));
-                  setVisualStyle(track.visualStyle);
-                }}
+                songColors={vividPlanetPalette(preview.colors, track.seed)}
                 onLook={(id, settings) => {
                   pushHistory();
                   setLookId(id);
@@ -341,7 +347,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
                   pushHistory();
                   setLookId(null);
                   setPlanetSettings(next);
-                  if (!usesPlanetRenderer(track.visualStyle, coreShape)) setPreviewNew(true);
+                  setPreviewNew(true);
                 }}
               />
             )}
@@ -376,6 +382,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               )}
             </div>
 
+            {!previewPlanet && (
             <BandCustomizer
               value={bands}
               onChange={setBands}
@@ -383,6 +390,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               hasVocals={hasVocals}
               onHasVocalsChange={setHasVocals}
             />
+            )}
 
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
@@ -429,35 +437,21 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             <div className="grid place-items-center">
               <Aurascope aura={previewAura} size="medium" dimension="min(52vw, 200px)" mode="card" showLabel={false} spinnable />
             </div>
-            {!usesPlanetRenderer(track.visualStyle, track.coreShape) && (
-              <div className="flex justify-center gap-2" data-testid="preview-new-sphere">
-                <button
-                  type="button"
-                  data-testid="preview-original"
-                  className={`min-h-11 rounded-full border px-3 text-xs ${!previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
-                  onClick={() => {
-                    pushHistory();
-                    setPreviewNew(false);
-                    setCoreShape(normalizeCoreShape(track.coreShape));
-                    setVisualStyle(track.visualStyle);
-                  }}
-                >
-                  Original
-                </button>
-                <button
-                  type="button"
-                  data-testid="preview-new"
-                  className={`min-h-11 rounded-full border px-3 text-xs ${previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
-                  onClick={() => {
-                    pushHistory();
+            {coreShape === "sphere" && (
+              <LookChoice
+                value={previewPlanet ? "planet" : "orb"}
+                onChange={(next) => {
+                  pushHistory();
+                  if (next === "planet") {
                     setPreviewNew(true);
                     setCoreShape("sphere");
-                    setPlanetSettings(planetSettingsFromStyle(track.visualStyle) ?? DEFAULT_PLANET_SETTINGS);
-                  }}
-                >
-                  New
-                </button>
-              </div>
+                    setVisualStyle(defaultPlanetVisualStyle({ seed: track.seed, settings: planetSettings }));
+                  } else {
+                    setPreviewNew(false);
+                    setVisualStyle(defaultOrbVisualStyle({ seed: track.seed, settings: planetSettings }));
+                  }
+                }}
+              />
             )}
             <div>
               <div className="font-display text-lg">

@@ -43,7 +43,7 @@ import { songMoments } from "@/lib/songMoments";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 import { persistReturnPath } from "@/lib/authReturnPath";
-import { vividPlanetPalette } from "@/lib/visualStyle";
+import { lookNameFor, usesPlanetRenderer, vividPlanetPalette } from "@/lib/visualStyle";
 import { persistClaimIntent } from "@/lib/guestClaim";
 import {
   approvedPublicWords,
@@ -158,10 +158,9 @@ export function UploadedAuraView({
   ].filter((x): x is string => !!x);
   // The serial only ever comes from this track's own saved audio identity.
   const serial = track.audioIdentity?.serial ?? null;
-  const planetSwatches =
-    track.visualStyle?.version === "planet-v1"
-      ? vividPlanetPalette(track.colors, track.visualStyle.seed ?? track.seed)
-      : null;
+  const planetSwatches = usesPlanetRenderer(track.visualStyle, track.coreShape)
+    ? (track.visualStyle?.colors ?? vividPlanetPalette(track.colors, track.visualStyle?.seed ?? track.seed))
+    : null;
   const swatches = Array.from(
     new Set(
       (planetSwatches
@@ -236,7 +235,7 @@ export function UploadedAuraView({
                 </span>
               </p>
               <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground" data-testid="result-core">
-                Core · {styling.coreLabel}
+                {lookNameFor(track.visualStyle, track.coreShape)}
               </p>
               <p className="flex shrink-0 items-center gap-2.5" data-testid="aura-signature">
                 <span className="flex items-center gap-1" aria-hidden>
@@ -248,22 +247,14 @@ export function UploadedAuraView({
                     />
                   ))}
                 </span>
-                {serial && (
-                  <span
-                    className="text-xs tabular-nums tracking-[0.12em] text-foreground/75"
-                    title="Read from the sound of this track. The same audio always gives the same one."
-                  >
-                    <span className="sr-only">Signature </span>
-                    {serial}
-                  </span>
-                )}
+                {serial && <span className="sr-only">Signature {serial}</span>}
               </p>
             </div>
           </div>
 
           <div
             className={cn(
-              "grid place-items-center py-3 [--scope:min(86vw,46svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(42vw,68svh,560px)]",
+              "grid place-items-center overflow-visible py-3 [--scope:min(74vw,42svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(38vw,62svh,520px)]",
               reveal ? "animate-orb-ignite" : "animate-fade-up",
             )}
           >
@@ -495,9 +486,9 @@ export function UploadedAuraView({
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Core</dt>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Look</dt>
                 <dd className="mt-1 text-foreground/90" data-testid="styling-core">
-                  {styling.coreLabel}
+                  {lookNameFor(track.visualStyle, track.coreShape)}
                 </dd>
               </div>
               <div>

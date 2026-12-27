@@ -19,7 +19,12 @@ export type PlanetRenderer = {
   diskSize: number;
   lastFrameMs: number;
   avgFrameMs: number;
-  setLook: (seed: number, colors: [string, string, string], finish: SurfaceFinish) => void;
+  setLook: (
+    seed: number,
+    colors: [string, string, string],
+    finish: SurfaceFinish,
+    tune?: { scale?: number; contrast?: number; shift?: number },
+  ) => void;
   setDiskSize: (size: number) => void;
   paint: (input: PlanetPaintInput) => void;
   paintStatic: (settings: PlanetAuraSettings) => void;
@@ -84,7 +89,8 @@ export function createPlanetRenderer(opts: {
   let seed = opts.seed;
   let colors = opts.colors;
   let finish = opts.finish;
-  let skin = buildSurfaceTexture(seed, colors, finish);
+  let textureTune = { scale: 1, contrast: 1, shift: 0 };
+  let skin = buildSurfaceTexture(seed, colors, finish, textureTune);
   let model = geometry(diskSize);
   let img: ImageData | null = null;
   let lastFrameMs = 0;
@@ -158,7 +164,13 @@ export function createPlanetRenderer(opts: {
     if (!ctx) return;
     const { settings, reducedMotion } = input;
     const reacted = applyReactions(input.signals, settings.react);
-    const motion = reducedMotion ? 0.2 : motionScale(settings.motion);
+    const spinSpeed = settings.spinSpeed ?? 1;
+    const spinDirection = settings.spinDirection === -1 ? -1 : 1;
+    const planetScale = settings.planetScale ?? 1;
+    const ringTilt = settings.ringTilt ?? -0.345;
+    const ringWidth = settings.ringWidth ?? 1;
+    const ringDistance = settings.ringDistance ?? 1;
+    const motion = reducedMotion ? 0.2 : motionScale(settings.motion) * spinSpeed;
     const live = reacted.live;
     const bassTarget = live ? Math.min(0.72, reacted.bass) * motion : 0.08 * motion;
     const midTarget = live ? reacted.mids : 0.18;
@@ -170,8 +182,11 @@ export function createPlanetRenderer(opts: {
     ripple = Math.max(attackTarget, ripple * (reducedMotion ? 0.4 : 0.78));
     if (!live && input.pulse <= 0.02) ripple *= 0.7;
     const time = reducedMotion ? 0 : input.time;
-    const turn = input.turn + (reducedMotion ? 0 : time * idleTurnSpeed(settings.motion));
-    const [gold, rose, violet] = colors;
+    const turn = input.turn + (reducedMotion ? 0 : time * idleTurnSpeed(settings.motion) * spinSpeed * spinDirection);
+    const painted = settings.colors ?? colors;
+    const [gold, rose, violet] = painted;
+    const glowTint = settings.glowColor;
+    const glowGain = settings.glowIntensity ?? 1;
     if (live) {
       liveWave.set(reacted.waveform);
       smoothWaveform(liveWave, drawWave);
@@ -214,19 +229,22 @@ export function createPlanetRenderer(opts: {
       ctx.fill();
     }
 
-    const r = 198 + 10 * halo + 8 * input.pulse;
+    const r = (198 + 10 * halo + 8 * input.pulse) * planetScale;
+    const glowA = glowTint ?? rose;
+    const glowB = glowTint ?? gold;
+    const glowC = glowTint ?? violet;
     if (settings.glow === "aurora") {
-      glow(ctx, 0, 0, r * 1.32, rose, 0.34 + inner * 0.2);
-      glow(ctx, -62, -70, 150, gold, 0.42 + detail * 0.16);
-      glow(ctx, 72, 62, 156, violet, 0.4 + halo * 0.18);
+      glow(ctx, 0, 0, r * 1.32, glowA, (0.34 + inner * 0.2) * glowGain);
+      glow(ctx, -62, -70, 150, glowB, (0.42 + detail * 0.16) * glowGain);
+      glow(ctx, 72, 62, 156, glowC, (0.4 + halo * 0.18) * glowGain);
     } else if (settings.glow === "ember") {
-      glow(ctx, 0, 0, r * 1.28, rose, 0.36 + halo * 0.24);
-      glow(ctx, -50, -62, 140, gold, 0.52);
-      glow(ctx, 56, 68, 136, "#ff7a45", 0.3 + inner * 0.16);
+      glow(ctx, 0, 0, r * 1.28, glowA, (0.36 + halo * 0.24) * glowGain);
+      glow(ctx, -50, -62, 140, glowB, 0.52 * glowGain);
+      glow(ctx, 56, 68, 136, glowTint ?? "#ff7a45", (0.3 + inner * 0.16) * glowGain);
     } else {
-      glow(ctx, 0, 0, r * 1.3, rose, 0.38 + inner * 0.2);
-      glow(ctx, -58, -74, 148, gold, 0.54);
-      glow(ctx, 68, 68, 152, violet, 0.42 + detail * 0.2);
+      glow(ctx, 0, 0, r * 1.3, glowA, (0.38 + inner * 0.2) * glowGain);
+      glow(ctx, -58, -74, 148, glowB, 0.54 * glowGain);
+      glow(ctx, 68, 68, 152, glowC, (0.42 + detail * 0.2) * glowGain);
     }
 
     const waveLift = (idx: number) => {
@@ -240,14 +258,14 @@ export function createPlanetRenderer(opts: {
     const drawRing = (front: boolean) => {
       if (settings.ring === "off") return;
       ctx.save();
-      ctx.rotate(-0.345 + 0.04 * Math.sin(turn * tau));
+      ctx.rotate(ringTilt + 0.04 * Math.sin(turn * tau));
       const orbit = settings.ring === "orbit";
-      const rx = orbit ? 228 : 220;
-      const ry = orbit ? 64 : 58;
+      const rx = (orbit ? 228 : 220) * ringDistance * planetScale;
+      const ry = (orbit ? 64 : 58) * ringDistance * planetScale;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, front ? 0 : Math.PI, front ? Math.PI : tau);
-      ctx.lineWidth = orbit ? 1.6 : 1;
-      ctx.strokeStyle = orbit ? "#ffe7d2" : rose;
+      ctx.lineWidth = (orbit ? 1.6 : 1) * ringWidth;
+      ctx.strokeStyle = settings.ringColor ?? (orbit ? "#ffe7d2" : rose);
       ctx.globalAlpha = orbit ? 0.42 : 0.28;
       ctx.stroke();
 
@@ -288,7 +306,7 @@ export function createPlanetRenderer(opts: {
           }
           ctx.strokeStyle = pass === 0 ? gold : "#fff6ea";
           ctx.globalAlpha = pass === 0 ? 0.28 : 0.9;
-          ctx.lineWidth = pass === 0 ? 8 : 2.4;
+          ctx.lineWidth = (pass === 0 ? 8 : 2.4) * ringWidth;
           ctx.stroke();
         }
       } else if (!orbit) {
@@ -330,7 +348,7 @@ export function createPlanetRenderer(opts: {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(disk, -r, -r, 2 * r, 2 * r);
     ctx.globalCompositeOperation = "lighter";
-    glow(ctx, -0.55 * r, -0.82 * r, 54 + detail * 22 + ripple * 18, gold, 0.48);
+    glow(ctx, -0.55 * r, -0.82 * r, 54 + detail * 22 + ripple * 18, glowB, 0.48 * glowGain);
     if (ripple > 0.06) {
       ctx.beginPath();
       ctx.arc(0, 0, r + 16 + ripple * 36, 0, tau);
@@ -357,11 +375,16 @@ export function createPlanetRenderer(opts: {
     get avgFrameMs() {
       return avgFrameMs;
     },
-    setLook(nextSeed, nextColors, nextFinish) {
+    setLook(nextSeed, nextColors, nextFinish, tune) {
       seed = nextSeed;
       colors = nextColors;
       finish = nextFinish;
-      skin = buildSurfaceTexture(seed, colors, finish);
+      textureTune = {
+        scale: tune?.scale ?? 1,
+        contrast: tune?.contrast ?? 1,
+        shift: tune?.shift ?? 0,
+      };
+      skin = buildSurfaceTexture(seed, colors, finish, textureTune);
     },
     setDiskSize(size) {
       if (size !== diskSize) resizeDisk(size);

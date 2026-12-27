@@ -75,6 +75,7 @@ export function MoodReveal({
   seed,
   coreShape,
   visualStyle,
+  previewExtra,
   children,
 }: {
   audio: File | null;
@@ -96,6 +97,7 @@ export function MoodReveal({
   seed: number;
   coreShape?: CoreShape | unknown;
   visualStyle?: VisualStyle;
+  previewExtra?: ReactNode;
   children?: ReactNode;
 }) {
   const [view, setView] = useState<View>("ready");
@@ -198,7 +200,7 @@ export function MoodReveal({
 
       <div
         data-testid="shape-preview-pin"
-        className="sticky top-2 z-20 mb-4 flex flex-col items-center gap-3 rounded-3xl bg-background/90 py-2 lg:top-24 lg:mb-0"
+        className="sticky top-2 z-20 mb-4 flex w-full flex-col items-center gap-3 overflow-visible rounded-3xl bg-background px-2 py-2 shadow-[0_12px_32px_-18px_rgba(0,0,0,0.85)] lg:top-24 lg:mb-0"
       >
         <Aurascope
           aura={{
@@ -225,6 +227,7 @@ export function MoodReveal({
           <div className="text-xs font-medium text-muted-foreground">Aura preview</div>
           <div className="mt-1 font-display text-base text-foreground">Name unrevealed</div>
         </div>
+        {previewExtra}
       </div>
 
       <div className="space-y-4">

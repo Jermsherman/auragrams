@@ -1,4 +1,4 @@
-import { PLANET_LOOKS, REACTION_STEPS, type PlanetAuraSettings } from "@/lib/planetAura";
+import { DEFAULT_PLANET_SETTINGS, PLANET_LOOKS, PLANET_RANGES, REACTION_STEPS, type PlanetAuraSettings } from "@/lib/planetAura";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -6,6 +6,7 @@ type Props = {
   onChange: (next: PlanetAuraSettings) => void;
   lookId?: string | null;
   onLook?: (lookId: string, settings: PlanetAuraSettings) => void;
+  songColors?: [string, string, string];
   showOriginal?: boolean;
   originalActive?: boolean;
   onOriginal?: () => void;
@@ -68,15 +69,75 @@ function nearestStep(value: number) {
   );
 }
 
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="block text-xs text-muted-foreground">
+      <span className="flex justify-between gap-3">
+        <span>{label}</span>
+        <span className="tabular-nums text-foreground">{value.toFixed(2)}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="mt-1 w-full"
+      />
+    </label>
+  );
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+      <span>{label}</span>
+      <input
+        type="color"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 w-14 cursor-pointer rounded-lg border border-border/60 bg-transparent"
+      />
+    </label>
+  );
+}
+
 export function PlanetStyleControls({
   settings,
   onChange,
   lookId,
   onLook,
+  songColors = ["#ffc37c", "#fb507d", "#7436b9"],
   showOriginal,
   originalActive,
   onOriginal,
 }: Props) {
+  const colors = settings.colors ?? songColors;
+  const resetSection = (patch: Partial<PlanetAuraSettings>) => onChange({ ...settings, ...patch });
+
   return (
     <div className="space-y-5" data-testid="planet-style-controls">
       <div>
@@ -104,7 +165,7 @@ export function PlanetStyleControls({
               key={look.id}
               type="button"
               data-testid={`look-${look.id}`}
-              onClick={() => onLook?.(look.id, look.settings)}
+              onClick={() => onLook?.(look.id, { ...look.settings, colors: [...look.colors] })}
               className={cn(
                 "min-h-11 rounded-2xl border px-3 py-2 text-left text-xs",
                 lookId === look.id && !originalActive ? "border-foreground/40 bg-foreground/10" : "border-border/60",
@@ -118,6 +179,35 @@ export function PlanetStyleControls({
           ))}
         </div>
       </div>
+
+      <details className="rounded-2xl border border-border/60 px-3 py-2" data-testid="colors-section">
+        <summary className="cursor-pointer text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Colors</summary>
+        <div className="mt-3 space-y-2">
+          {(["Main", "Second", "Accent"] as const).map((label, index) => (
+            <ColorField
+              key={label}
+              label={label}
+              value={colors[index]}
+              onChange={(value) => {
+                const next: [string, string, string] = [...colors];
+                next[index] = value;
+                onChange({ ...settings, colors: next });
+              }}
+            />
+          ))}
+          <button
+            type="button"
+            className="text-xs underline-offset-4 hover:underline"
+            onClick={() => {
+              const next = { ...settings };
+              delete next.colors;
+              onChange(next);
+            }}
+          >
+            Reset to song palette
+          </button>
+        </div>
+      </details>
 
       <details className="rounded-2xl border border-border/60 px-3 py-2" data-testid="finish-section">
         <summary className="cursor-pointer text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
@@ -148,6 +238,90 @@ export function PlanetStyleControls({
               </div>
             </fieldset>
           ))}
+          <Slider
+            label="Texture scale"
+            value={settings.textureScale}
+            min={PLANET_RANGES.textureScale.min}
+            max={PLANET_RANGES.textureScale.max}
+            step={0.01}
+            onChange={(textureScale) => onChange({ ...settings, textureScale })}
+          />
+          <Slider
+            label="Contrast"
+            value={settings.contrast}
+            min={PLANET_RANGES.contrast.min}
+            max={PLANET_RANGES.contrast.max}
+            step={0.01}
+            onChange={(contrast) => onChange({ ...settings, contrast })}
+          />
+          <button
+            type="button"
+            data-testid="reshuffle-texture"
+            className="min-h-11 rounded-full border border-border/60 px-3 text-xs"
+            onClick={() => onChange({ ...settings, textureShift: (settings.textureShift + 1) % 1000 })}
+          >
+            Reshuffle texture
+          </button>
+          <ColorField
+            label="Ring color"
+            value={settings.ringColor ?? "#ffe7d2"}
+            onChange={(ringColor) => onChange({ ...settings, ringColor })}
+          />
+          <Slider label="Ring tilt" value={settings.ringTilt} min={PLANET_RANGES.ringTilt.min} max={PLANET_RANGES.ringTilt.max} step={0.01} onChange={(ringTilt) => onChange({ ...settings, ringTilt })} />
+          <Slider label="Ring width" value={settings.ringWidth} min={PLANET_RANGES.ringWidth.min} max={PLANET_RANGES.ringWidth.max} step={0.01} onChange={(ringWidth) => onChange({ ...settings, ringWidth })} />
+          <Slider label="Ring distance" value={settings.ringDistance} min={PLANET_RANGES.ringDistance.min} max={PLANET_RANGES.ringDistance.max} step={0.01} onChange={(ringDistance) => onChange({ ...settings, ringDistance })} />
+          <ColorField
+            label="Glow color"
+            value={settings.glowColor ?? colors[0]}
+            onChange={(glowColor) => onChange({ ...settings, glowColor })}
+          />
+          <Slider label="Glow intensity" value={settings.glowIntensity} min={PLANET_RANGES.glowIntensity.min} max={PLANET_RANGES.glowIntensity.max} step={0.01} onChange={(glowIntensity) => onChange({ ...settings, glowIntensity })} />
+          <Slider label="Rotation speed" value={settings.spinSpeed} min={PLANET_RANGES.spinSpeed.min} max={PLANET_RANGES.spinSpeed.max} step={0.01} onChange={(spinSpeed) => onChange({ ...settings, spinSpeed })} />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-pressed={settings.spinDirection === 1}
+              className={cn("min-h-11 rounded-full border px-3 text-xs", settings.spinDirection === 1 ? "border-foreground/40 bg-foreground/10" : "border-border/60")}
+              onClick={() => onChange({ ...settings, spinDirection: 1 })}
+            >
+              Clockwise
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.spinDirection === -1}
+              className={cn("min-h-11 rounded-full border px-3 text-xs", settings.spinDirection === -1 ? "border-foreground/40 bg-foreground/10" : "border-border/60")}
+              onClick={() => onChange({ ...settings, spinDirection: -1 })}
+            >
+              Counterclockwise
+            </button>
+          </div>
+          <Slider label="Planet size" value={settings.planetScale} min={PLANET_RANGES.planetScale.min} max={PLANET_RANGES.planetScale.max} step={0.01} onChange={(planetScale) => onChange({ ...settings, planetScale })} />
+          <button
+            type="button"
+            className="text-xs underline-offset-4 hover:underline"
+            onClick={() =>
+              resetSection({
+                surface: DEFAULT_PLANET_SETTINGS.surface,
+                ring: DEFAULT_PLANET_SETTINGS.ring,
+                glow: DEFAULT_PLANET_SETTINGS.glow,
+                motion: DEFAULT_PLANET_SETTINGS.motion,
+                textureScale: 1,
+                contrast: 1,
+                textureShift: 0,
+                ringColor: undefined,
+                ringTilt: DEFAULT_PLANET_SETTINGS.ringTilt,
+                ringWidth: 1,
+                ringDistance: 1,
+                glowColor: undefined,
+                glowIntensity: 1,
+                spinSpeed: 1,
+                spinDirection: 1,
+                planetScale: 1,
+              })
+            }
+          >
+            Reset finish
+          </button>
         </div>
       </details>
 
@@ -186,8 +360,24 @@ export function PlanetStyleControls({
               </fieldset>
             );
           })}
+          <button
+            type="button"
+            className="text-xs underline-offset-4 hover:underline"
+            onClick={() => onChange({ ...settings, react: { ...DEFAULT_PLANET_SETTINGS.react } })}
+          >
+            Reset reactivity
+          </button>
         </div>
       </details>
+
+      <button
+        type="button"
+        data-testid="reset-planet"
+        className="text-xs underline-offset-4 hover:underline"
+        onClick={() => onChange({ ...DEFAULT_PLANET_SETTINGS, react: { ...DEFAULT_PLANET_SETTINGS.react } })}
+      >
+        Reset planet
+      </button>
     </div>
   );
 }

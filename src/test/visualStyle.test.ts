@@ -6,8 +6,11 @@ import { mapAuraRowToSaved, type CloudAuraRow } from "@/lib/cloudAura";
 import { applyAnalysisPreservingArtwork } from "@/lib/songResultLayers";
 import { buildGuestClaimPayload } from "@/lib/guestClaim";
 import {
+  defaultOrbVisualStyle,
   defaultPlanetVisualStyle,
   legacyClientArtwork,
+  lookNameFor,
+  planetSettingsFromStyle,
   readVisualStyle,
   usesPlanetRenderer,
   visualStylePayload,
@@ -134,6 +137,75 @@ describe("versioned visual style", () => {
     expect(getSavedAuras()[0]?.visualStyle).toBeUndefined();
     expect(visualStylePayload(farm.visualStyle)).toEqual({});
     expect(mapAuraRowToSaved(cloudRow()).visualStyle).toBeUndefined();
+  });
+
+  it("keeps an older planet-v1 snapshot on the original defaults", () => {
+    const style = readVisualStyle({
+      version: "planet-v1",
+      renderer: "planet-v1",
+      seed: 41,
+      surface: "marbled",
+      ring: "orbit",
+      glow: "haze",
+      motion: "steady",
+    });
+    expect(style?.textureScale).toBe(1);
+    expect(style?.contrast).toBe(1);
+    expect(style?.textureShift).toBe(0);
+    expect(style?.ringTilt).toBe(-0.345);
+    expect(style?.planetScale).toBe(1);
+    expect(style?.colors).toBeUndefined();
+    expect(usesPlanetRenderer(style, "sphere")).toBe(true);
+  });
+
+  it("names the chosen look and keeps Orb off the planet renderer", () => {
+    expect(lookNameFor(undefined, "sphere")).toBe("Orb");
+    expect(lookNameFor(defaultOrbVisualStyle({ seed: 7 }), "sphere")).toBe("Orb");
+    expect(lookNameFor(defaultPlanetVisualStyle({ seed: 7 }), "sphere")).toBe("Planet");
+    expect(lookNameFor(defaultPlanetVisualStyle({ seed: 7 }), "heart")).toBe("Heart");
+    expect(usesPlanetRenderer(defaultOrbVisualStyle({ seed: 7 }), "sphere")).toBe(false);
+  });
+
+  it("stores an Orb choice without dropping the planet settings", () => {
+    const style = readVisualStyle({
+      version: "orb-v1",
+      renderer: "orb-v1",
+      seed: 41,
+      surface: "glassy",
+      ring: "dust",
+      glow: "aurora",
+      motion: "calm",
+      planetScale: 0.9,
+      colors: ["#112233", "#445566", "#778899"],
+    });
+    expect(style?.version).toBe("orb-v1");
+    expect(usesPlanetRenderer(style, "sphere")).toBe(false);
+    expect(style?.surface).toBe("glassy");
+    expect(style?.planetScale).toBe(0.9);
+    expect(style?.colors).toEqual(["#112233", "#445566", "#778899"]);
+    expect(visualStylePayload(style).version).toBe("orb-v1");
+  });
+
+  it("clamps planet customization and ignores bad colors", () => {
+    const settings = planetSettingsFromStyle({
+      version: "planet-v1",
+      textureScale: 9,
+      contrast: -2,
+      textureShift: 1004.2,
+      ringWidth: 0,
+      planetScale: 4,
+      spinDirection: -1,
+      colors: ["nope", "#ffffff", "#000000"],
+      glowColor: "#GGHHII",
+    });
+    expect(settings.textureScale).toBe(1.8);
+    expect(settings.contrast).toBe(0.55);
+    expect(settings.textureShift).toBe(999);
+    expect(settings.ringWidth).toBe(0.4);
+    expect(settings.planetScale).toBe(1.06);
+    expect(settings.spinDirection).toBe(-1);
+    expect(settings.colors).toBeUndefined();
+    expect(settings.glowColor).toBeUndefined();
   });
 
   it("round-trips a new planet Aura and leaves older clients enough to draw", () => {

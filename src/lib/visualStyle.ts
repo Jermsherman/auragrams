@@ -10,6 +10,7 @@ import {
 import type { AuraPalette } from "./aura";
 
 export const PLANET_RENDERER_VERSION = "planet-v1" as const;
+export const ORB_RENDERER_VERSION = "orb-v1" as const;
 
 export type VisualStyle = {
   version?: string;
@@ -22,6 +23,19 @@ export type VisualStyle = {
   glow?: PlanetAuraSettings["glow"];
   motion?: PlanetAuraSettings["motion"];
   react?: PlanetAuraSettings["react"];
+  colors?: PlanetAuraSettings["colors"];
+  textureScale?: number;
+  contrast?: number;
+  textureShift?: number;
+  ringColor?: string;
+  ringTilt?: number;
+  ringWidth?: number;
+  ringDistance?: number;
+  glowColor?: string;
+  glowIntensity?: number;
+  spinSpeed?: number;
+  spinDirection?: 1 | -1;
+  planetScale?: number;
 };
 
 export type ArtworkBackup = {
@@ -31,6 +45,10 @@ export type ArtworkBackup = {
 
 export function isPlanetVersion(value: unknown): boolean {
   return value === PLANET_RENDERER_VERSION;
+}
+
+export function isOrbVersion(value: unknown): boolean {
+  return value === ORB_RENDERER_VERSION;
 }
 
 /** Heart and cube always stay on the existing shape path. */
@@ -61,12 +79,55 @@ export function defaultPlanetVisualStyle(opts: {
     seed: opts.seed,
     palette: opts.palette,
     coreShape: normalizeCoreShape(opts.coreShape ?? "sphere"),
+    ...planetStyleFields(settings),
+  };
+}
+
+export function defaultOrbVisualStyle(opts: {
+  seed: number;
+  palette?: string;
+  coreShape?: unknown;
+  settings?: PlanetAuraSettings;
+}): VisualStyle {
+  const settings = normalizePlanetSettings(opts.settings ?? DEFAULT_PLANET_SETTINGS);
+  return {
+    version: ORB_RENDERER_VERSION,
+    renderer: ORB_RENDERER_VERSION,
+    seed: opts.seed,
+    palette: opts.palette,
+    coreShape: normalizeCoreShape(opts.coreShape ?? "sphere"),
+    ...planetStyleFields(settings),
+  };
+}
+
+function planetStyleFields(settings: PlanetAuraSettings): Partial<VisualStyle> {
+  return {
     surface: settings.surface,
     ring: settings.ring,
     glow: settings.glow,
     motion: settings.motion,
     react: { ...settings.react },
+    ...(settings.colors ? { colors: [...settings.colors] as [string, string, string] } : {}),
+    textureScale: settings.textureScale,
+    contrast: settings.contrast,
+    textureShift: settings.textureShift,
+    ...(settings.ringColor ? { ringColor: settings.ringColor } : {}),
+    ringTilt: settings.ringTilt,
+    ringWidth: settings.ringWidth,
+    ringDistance: settings.ringDistance,
+    ...(settings.glowColor ? { glowColor: settings.glowColor } : {}),
+    glowIntensity: settings.glowIntensity,
+    spinSpeed: settings.spinSpeed,
+    spinDirection: settings.spinDirection,
+    planetScale: settings.planetScale,
   };
+}
+
+export function lookNameFor(style: VisualStyle | null | undefined, coreShape?: unknown): string {
+  const core = normalizeCoreShape(coreShape ?? style?.coreShape);
+  if (core === "heart") return "Heart";
+  if (core === "cube") return "Cube";
+  return usesPlanetRenderer(style, core) ? "Planet" : "Orb";
 }
 
 /**
@@ -78,19 +139,16 @@ export function readVisualStyle(input: unknown): VisualStyle | undefined {
   const raw = input as Record<string, unknown>;
   const nested = raw.visualStyle && typeof raw.visualStyle === "object" ? (raw.visualStyle as Record<string, unknown>) : raw;
   const version = nested.version ?? nested.renderer;
-  if (!isPlanetVersion(version)) return undefined;
+  if (!isPlanetVersion(version) && !isOrbVersion(version)) return undefined;
   const settings = normalizePlanetSettings(nested);
+  const chosen = isOrbVersion(version) ? ORB_RENDERER_VERSION : PLANET_RENDERER_VERSION;
   return {
-    version: PLANET_RENDERER_VERSION,
-    renderer: PLANET_RENDERER_VERSION,
+    version: chosen,
+    renderer: chosen,
     seed: typeof nested.seed === "number" ? nested.seed : undefined,
     palette: typeof nested.palette === "string" ? nested.palette : undefined,
     coreShape: normalizeCoreShape(nested.coreShape),
-    surface: settings.surface,
-    ring: settings.ring,
-    glow: settings.glow,
-    motion: settings.motion,
-    react: { ...settings.react },
+    ...planetStyleFields(settings),
   };
 }
 
@@ -180,15 +238,14 @@ export function vividPlanetAuraColors(
 }
 
 export function visualStylePayload(style: VisualStyle | undefined): Record<string, unknown> {
-  if (!style || !usesPlanetRenderer(style, style.coreShape)) return {};
+  if (!style) return {};
+  const version = style.version ?? style.renderer;
+  if (!isPlanetVersion(version) && !isOrbVersion(version)) return {};
   const settings = planetSettingsFromStyle(style);
+  const chosen = isOrbVersion(version) ? ORB_RENDERER_VERSION : PLANET_RENDERER_VERSION;
   return {
-    version: PLANET_RENDERER_VERSION,
-    renderer: PLANET_RENDERER_VERSION,
-    surface: settings.surface,
-    ring: settings.ring,
-    glow: settings.glow,
-    motion: settings.motion,
-    react: { ...settings.react },
+    version: chosen,
+    renderer: chosen,
+    ...planetStyleFields(settings),
   };
 }

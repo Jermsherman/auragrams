@@ -10,7 +10,7 @@ import { PALETTES } from "@/lib/aura";
 import type { AuraInsight } from "@/lib/auraInsight";
 import { isFanShareableStatus } from "@/lib/auraShare";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
-import type { VisualStyle } from "@/lib/visualStyle";
+import { usesPlanetRenderer, type VisualStyle } from "@/lib/visualStyle";
 
 export type ShareVariant = "story" | "square";
 
@@ -45,7 +45,7 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
   const c2 = colors?.accent ?? colors?.swatches?.[2] ?? p.stops[2];
 
   const isStory = variant === "story";
-  const planet = visualStyle?.version === "planet-v1" || visualStyle?.renderer === "planet-v1";
+  const planet = usesPlanetRenderer(visualStyle, coreShape);
   // Reference pixel dimensions — captured 1:1 by html-to-image.
   const W = isStory ? 1080 : 1080;
   const H = isStory ? 1920 : 1080;
@@ -104,9 +104,9 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
       <div
         className="absolute left-1/2 -translate-x-1/2"
         style={{
-          top: planet ? (isStory ? 250 : 168) : isStory ? 200 : 150,
-          width: planet ? (isStory ? 860 : 620) : isStory ? 640 : 460,
-          height: planet ? (isStory ? 860 : 620) : isStory ? 640 : 460,
+          top: planet ? (isStory ? 268 : 188) : isStory ? 200 : 150,
+          width: planet ? (isStory ? 760 : 560) : isStory ? 640 : 460,
+          height: planet ? (isStory ? 760 : 560) : isStory ? 640 : 460,
         }}
       >
         <Aurascope
@@ -123,7 +123,7 @@ export const AuraShareCard = forwardRef<HTMLDivElement, Props>(function AuraShar
           mode="minimal"
           showLabel={false}
           animate={false}
-          dimension={planet ? (isStory ? "860px" : "620px") : undefined}
+          dimension={planet ? (isStory ? "760px" : "560px") : undefined}
           className="h-full w-full"
         />
       </div>
