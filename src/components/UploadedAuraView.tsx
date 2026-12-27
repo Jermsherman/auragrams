@@ -313,12 +313,14 @@ export function UploadedAuraView({
                     ? "This recording is no longer available."
                     : "This track's audio is no longer available."}
                 </p>
-                <Link
-                  to="/create"
-                  className="mt-4 inline-flex h-10 items-center rounded-full bg-aura-gradient px-5 text-xs font-medium text-primary-foreground"
-                >
-                  {track.sourceType === "raw_recording" ? "Record again" : "Upload again"}
-                </Link>
+                {(isOwner || isGuestCreator) && (
+                  <Link
+                    to="/create"
+                    className="mt-4 inline-flex h-10 items-center rounded-full bg-aura-gradient px-5 text-xs font-medium text-primary-foreground"
+                  >
+                    {track.sourceType === "raw_recording" ? "Record again" : "Upload again"}
+                  </Link>
+                )}
               </div>
             )}
 
@@ -343,8 +345,8 @@ export function UploadedAuraView({
                   {claiming ? "Saving…" : "Save this Aura"}
                 </Link>
                 <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                  This Aura lives only on this device, for 72 hours. Save it to keep it and get a
-                  link you can share.
+                  This Aura lives only on this device, for 72 hours. Save it to keep it, then
+                  continue to artist page setup.
                 </p>
               </div>
             ) : isOwner ? (

@@ -1,11 +1,13 @@
 /** Signed-out landing copy. Keep claims limited to features that exist today. */
 
-export const LANDING_HEADLINE = "Turn a song into a living Aura.";
+export const LANDING_HEADLINE = "Turn a song into a";
+export const LANDING_HEADLINE_ACCENT = "living Aura.";
 export const LANDING_SUBHEAD =
-  "Upload a track you have the rights to. Auragram builds a visual that moves with the music, then you can share the song or your artist page.";
+  "Upload a song and watch it become a visual that moves with the music. Shape the look, then share it with the people who should hear it.";
 export const LANDING_PRIMARY_CTA = "Upload a song";
 export const LANDING_SIGNIN_CTA = "Sign in";
 export const LANDING_FREE_NOTE = "Free to preview · No account needed";
+export const LANDING_RIGHTS_NOTE = "Upload a track you have the rights to.";
 
 export const LANDING_STEPS = [
   {

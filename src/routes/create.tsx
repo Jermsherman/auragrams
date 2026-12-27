@@ -975,13 +975,8 @@ function CreatePage() {
                   </label>
                   {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
                   <p className="text-xs text-muted-foreground text-center mt-3">
-                    MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC · 100 MB maximum. Larger files compress after you generate.
+                    Larger files compress after you generate.
                   </p>
-                  {isGuest && (
-                    <p className="text-xs text-muted-foreground text-center mt-1">
-                      This preview expires after 72 hours. Sign up to keep it permanently.
-                    </p>
-                  )}
                   </StepSection>
                 </>
               ) : (
@@ -997,7 +992,7 @@ function CreatePage() {
               )}
 
               {/* Fields */}
-              <StepSection number="2" title="Track details" description="Add the title and choose how your identity appears.">
+              <StepSection number="2" title="Song info" description="Add the title and choose how your identity appears.">
               <div className="grid sm:grid-cols-2 gap-3">
                 <Field
                   label={mode === "raw" ? "Title · optional" : "Track title"}

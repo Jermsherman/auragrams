@@ -36,7 +36,7 @@ const BENEFITS: Array<{ Icon: typeof Palette; title: string; body: string }> = [
   {
     Icon: ShieldCheck,
     title: "The same song keeps the same Aura",
-    body: "The same file and choices make the same base look. Change the moods or Aura style when you want a different presentation.",
+    body: "The same file and choices make the same base look. Change moods, the core shape, or other Aura style choices when you want a different presentation.",
   },
   {
     Icon: Link2,

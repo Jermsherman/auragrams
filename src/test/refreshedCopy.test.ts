@@ -9,6 +9,9 @@ describe("refreshed product copy", () => {
   it("keeps FAQ answers aligned with current song-page language", () => {
     const blob = faqBlob();
     expect(blob).toMatch(/artist note/i);
+    expect(blob).toMatch(/Who writes the artist note/);
+    expect(blob).not.toMatch(/turned on in the app/i);
+    expect(blob).not.toMatch(/including moods and the core shape/i);
     expect(blob).toMatch(/Track details/);
     expect(blob).toMatch(/Aura style/);
     expect(blob).not.toMatch(/vibe note/i);

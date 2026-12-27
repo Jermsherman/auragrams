@@ -1043,13 +1043,13 @@ function AuraPage() {
                 onClick={() => setShareOpen(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium glass hover:bg-foreground/10 transition-colors"
               >
-                <Share2 className="h-4 w-4" /> Share artist page
+                <Share2 className="h-4 w-4" /> Copy song link
               </button>
               <button
                 onClick={() => setAuraShareOpen(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium glass hover:bg-foreground/10 transition-colors"
               >
-                <Sparkles className="h-4 w-4" /> Save artwork
+                <Sparkles className="h-4 w-4" /> Share
               </button>
               {flags.enableStoryExport && (
               <button
@@ -1065,7 +1065,7 @@ function AuraPage() {
 
         {!user && pendingId === id && (
           <p className="mt-3 text-xs text-muted-foreground max-w-md mx-auto animate-fade-up">
-            Unsaved Auras are deleted after 72 hours. Save yours now to keep it and build your AuraLink.
+            Unsaved Auras are deleted after 72 hours. Save yours to keep it, then continue to artist page setup.
           </p>
         )}
 

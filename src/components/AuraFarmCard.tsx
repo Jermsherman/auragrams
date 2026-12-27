@@ -149,7 +149,7 @@ export function AuraFarmCard({
           params={{ id: aura.id }}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-aura-gradient text-primary-foreground h-10 px-4 text-xs font-medium shadow-[0_0_30px_-12px_oklch(0.7_0.2_310/0.9)]"
         >
-          Open AuraLink <ArrowUpRight className="h-3.5 w-3.5" />
+          Open song <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
 
 

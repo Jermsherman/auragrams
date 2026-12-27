@@ -160,7 +160,7 @@ export const FAQ: FaqSection[] = [
         a: "Up to four. Moods shape both the palette and the atmospheric effects around the orb.",
       },
       {
-        q: "Who writes the Aura story?",
+        q: "Who writes the artist note?",
         a: "You do. Auragram builds the visual from the recording and your Aura style choices. The artist note is yours to write and edit.",
       },
       {
@@ -175,7 +175,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "Can I choose my own colors?",
-        a: "The base palette comes from the song. You can change Aura style later, including moods and the core shape. Extra color tools stay off unless they are turned on in the app.",
+        a: "The base palette comes from the song. You can change the core shape and other Aura style choices later. Moods and the artist note are chosen separately.",
       },
       {
         q: "Can I change an Aura after creating it?",

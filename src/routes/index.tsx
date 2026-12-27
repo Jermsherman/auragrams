@@ -6,14 +6,17 @@ import { Aurascope } from "@/components/Aurascope";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { RecentAurasShelf } from "@/components/RecentAurasShelf";
 import { CommandHome } from "@/components/CommandHome";
-import { ArrowRight, Link2, UploadCloud } from "lucide-react";
+import { LandingArtistPreview } from "@/components/LandingArtistPreview";
+import { ArrowRight, UploadCloud } from "lucide-react";
 
 import { FaqPreview } from "@/components/FaqPreview";
 import { useAuth } from "@/hooks/useAuth";
 import {
   LANDING_FREE_NOTE,
   LANDING_HEADLINE,
+  LANDING_HEADLINE_ACCENT,
   LANDING_PRIMARY_CTA,
+  LANDING_RIGHTS_NOTE,
   LANDING_SIGNIN_CTA,
   LANDING_STEPS,
   LANDING_SUBHEAD,
@@ -62,15 +65,15 @@ function Index() {
 
   const [showcase, setShowcase] = useState<ShowcaseAura>(SHOWCASE_AURAS[0]);
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [heroOrbSize, setHeroOrbSize] = useState("168px");
+  const [heroOrbSize, setHeroOrbSize] = useState("248px");
   useEffect(() => {
     setShowcase(pickRandomShowcase());
     setReduceMotion(prefersReducedMotion());
     const updateOrb = () => {
       const w = window.innerWidth;
-      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.32), 360)}px`);
-      else if (w >= 640) setHeroOrbSize(`${Math.min(Math.round(w * 0.4), 220)}px`);
-      else setHeroOrbSize(`${Math.min(Math.round(w * 0.42), 156)}px`);
+      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.34), 420)}px`);
+      else if (w >= 640) setHeroOrbSize(`${Math.min(Math.round(w * 0.46), 280)}px`);
+      else setHeroOrbSize(`${Math.min(Math.round(w * 0.68), 268)}px`);
     };
     updateOrb();
     window.addEventListener("resize", updateOrb);
@@ -102,40 +105,19 @@ function Index() {
 
         <section className={signedIn ? "hidden" : "relative overflow-hidden"}>
           <AuraAtmosphere personality={showcase.palette} />
-          <div className="mx-auto grid max-w-6xl items-center gap-5 px-5 pb-10 pt-3 sm:px-8 sm:pb-16 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pt-10">
-            <div className="order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left animate-fade-up">
-              <p className="text-[11px] uppercase tracking-[0.24em] text-muted-foreground">
-                For artists
-              </p>
-              <h1 className="mt-3 font-display text-[2.15rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
-                {LANDING_HEADLINE}
-              </h1>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
-                {LANDING_SUBHEAD}
-              </p>
-              <div className="mt-6 flex w-full max-w-md flex-col gap-3 sm:flex-row lg:max-w-none">
-                <Link
-                  to="/create"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
-                >
-                  {LANDING_PRIMARY_CTA} <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  to="/auth"
-                  search={{ mode: "signin" }}
-                  className="inline-flex h-12 items-center justify-center rounded-full glass-strong px-6 text-sm font-medium"
-                >
-                  {LANDING_SIGNIN_CTA}
-                </Link>
-              </div>
-              <p className="mt-3 text-[11px] uppercase tracking-[0.22em] text-muted-foreground/80">
-                {LANDING_FREE_NOTE}
-              </p>
-              <HeroDropZone />
-            </div>
-
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] opacity-80" aria-hidden>
+            <div
+              className="absolute left-1/2 top-8 h-72 w-72 -translate-x-1/2 rounded-full blur-3xl lg:left-[68%] lg:h-[28rem] lg:w-[28rem]"
+              style={{ background: "radial-gradient(circle, oklch(0.72 0.2 310 / 0.45), transparent 70%)" }}
+            />
+          </div>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-4 px-5 pb-10 pt-2 sm:px-8 sm:pb-16 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pt-8">
             <div className="order-1 grid place-items-center lg:order-2">
-              <div className="relative grid place-items-center before:absolute before:inset-[12%] before:-z-10 before:rounded-full before:bg-[var(--surface-light)] before:opacity-70 before:blur-3xl">
+              <div className="relative grid place-items-center">
+                <div
+                  className="absolute inset-[-12%] -z-10 rounded-full blur-3xl"
+                  style={{ background: "radial-gradient(circle, color-mix(in oklab, var(--aura-pink) 55%, transparent), transparent 68%)" }}
+                />
                 <Aurascope
                   key={showcase.id}
                   aura={{
@@ -143,20 +125,50 @@ function Index() {
                     colors: showcase.colors,
                     seed: showcase.seed,
                     auraName: showcase.trackTitle,
+                    moods: showcase.moodTags,
                     coreShape: "sphere",
                   }}
                   size="large"
-                  mode="minimal"
+                  mode="full"
                   hero
                   animate={!reduceMotion}
+                  spinnable
                   showInstrumentBadge={false}
                   showLabel={false}
                   dimension={heroOrbSize}
                 />
               </div>
-              <p className="mt-3 text-center text-xs text-muted-foreground">
+              <p className="mt-2 text-center text-xs text-muted-foreground">
                 Sample look · {showcase.trackTitle}
               </p>
+            </div>
+
+            <div className="order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left animate-fade-up">
+              <h1 className="font-display text-[2.2rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                {LANDING_HEADLINE}{" "}
+                <span className="text-aura-gradient-live">{LANDING_HEADLINE_ACCENT}</span>
+              </h1>
+              <p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {LANDING_SUBHEAD}
+              </p>
+              <div className="mt-5 flex w-full max-w-md flex-col items-center gap-3 lg:items-start">
+                <Link
+                  to="/create"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)] sm:w-auto"
+                >
+                  {LANDING_PRIMARY_CTA} <ArrowRight className="h-4 w-4" />
+                </Link>
+                <p className="text-sm text-muted-foreground">
+                  Already have an account?{" "}
+                  <Link to="/auth" search={{ mode: "signin" }} className="text-foreground underline-offset-4 hover:underline">
+                    {LANDING_SIGNIN_CTA}
+                  </Link>
+                </p>
+              </div>
+              <p className="mt-3 text-[11px] uppercase tracking-[0.22em] text-muted-foreground/80">
+                {LANDING_FREE_NOTE}
+              </p>
+              <HeroDropZone />
             </div>
           </div>
         </section>
@@ -188,14 +200,16 @@ function Index() {
                         colors: contrasting.colors,
                         seed: contrasting.seed,
                         auraName: contrasting.trackTitle,
+                        moods: contrasting.moodTags,
                         coreShape: "sphere",
                       }}
                       size="medium"
-                      mode="minimal"
+                      mode="full"
                       hero
                       animate={!reduceMotion}
                       showInstrumentBadge={false}
                       showLabel={false}
+                      dimension="min(70vw, 240px)"
                     />
                   </div>
 
@@ -245,24 +259,28 @@ function Index() {
                 {(["sphere", "heart", "cube"] as CoreShape[]).map((shape, i) => {
                   const sample = SHOWCASE_AURAS[i % SHOWCASE_AURAS.length];
                   return (
-                    <div key={shape} className="glass-card rounded-2xl px-2 py-4 text-center sm:p-5">
-                      <div className="grid place-items-center">
+                    <div
+                      key={shape}
+                      className="relative overflow-hidden rounded-3xl glass-hero px-2 py-5 text-center sm:p-6"
+                    >
+                      <div className="relative grid place-items-center">
                         <Aurascope
                           aura={{
                             palette: sample.palette,
                             colors: sample.colors,
                             seed: sample.seed + i,
                             auraName: CORE_SHAPE_LABELS[shape],
+                            moods: sample.moodTags,
                             coreShape: shape,
                           }}
                           size="small"
-                          mode="minimal"
+                          mode="full"
                           animate={!reduceMotion}
                           showLabel={false}
-                          dimension="min(26vw, 112px)"
+                          dimension="min(28vw, 148px)"
                         />
                       </div>
-                      <p className="mt-3 font-display text-sm sm:text-base">{CORE_SHAPE_LABELS[shape]}</p>
+                      <p className="relative mt-3 font-display text-sm sm:text-base">{CORE_SHAPE_LABELS[shape]}</p>
                     </div>
                   );
                 })}
@@ -296,30 +314,33 @@ function Index() {
                   className="absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-40 blur-3xl"
                   style={{ background: "radial-gradient(circle, oklch(0.7 0.22 310 / 0.6), transparent 70%)" }}
                 />
-                <div className="relative">
-                  <div className="inline-flex h-7 items-center gap-2 rounded-full glass px-3 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    <Link2 className="h-3 w-3" /> Artist page
+                <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+                  <div>
+                    <div className="inline-flex h-7 items-center gap-2 rounded-full glass px-3 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
+                      Artist page
+                    </div>
+                    <h2 className="mt-4 font-display text-3xl tracking-tight sm:text-4xl">
+                      One artist page with{" "}
+                      <span className="text-aura-gradient">songs people can play.</span>
+                    </h2>
+                    <p className="mt-3 max-w-xl text-muted-foreground">
+                      An AuraLink is your public artist page. Put playable songs next to Spotify, Apple
+                      Music, and the rest of your links, then share one page from a bio, story, or DM.
+                    </p>
+                    <ul className="mt-6 grid max-w-xl gap-2.5 text-sm text-foreground/85 sm:grid-cols-2">
+                      <li className="flex gap-2"><span className="text-aura-gradient">›</span> Play a song on the page.</li>
+                      <li className="flex gap-2"><span className="text-aura-gradient">›</span> Add streaming and social links.</li>
+                      <li className="flex gap-2"><span className="text-aura-gradient">›</span> Copy a song link or share the artist page.</li>
+                      <li className="flex gap-2"><span className="text-aura-gradient">›</span> Save artwork for a post or story.</li>
+                    </ul>
+                    <Link
+                      to="/create"
+                      className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
+                    >
+                      Start with a song <ArrowRight className="h-4 w-4" />
+                    </Link>
                   </div>
-                  <h2 className="mt-4 font-display text-3xl tracking-tight sm:text-4xl">
-                    One artist page with{" "}
-                    <span className="text-aura-gradient">songs people can play.</span>
-                  </h2>
-                  <p className="mt-3 max-w-xl text-muted-foreground">
-                    An AuraLink is your public artist page. Put playable songs next to Spotify, Apple
-                    Music, and the rest of your links, then share one page from a bio, story, or DM.
-                  </p>
-                  <ul className="mt-6 grid max-w-xl gap-2.5 text-sm text-foreground/85 sm:grid-cols-2">
-                    <li className="flex gap-2"><span className="text-aura-gradient">›</span> Play a song on the page.</li>
-                    <li className="flex gap-2"><span className="text-aura-gradient">›</span> Add streaming and social links.</li>
-                    <li className="flex gap-2"><span className="text-aura-gradient">›</span> Copy a song link or share the artist page.</li>
-                    <li className="flex gap-2"><span className="text-aura-gradient">›</span> Save artwork for a post or story.</li>
-                  </ul>
-                  <Link
-                    to="/create"
-                    className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
-                  >
-                    Start with a song <ArrowRight className="h-4 w-4" />
-                  </Link>
+                  <LandingArtistPreview animate={!reduceMotion} />
                 </div>
               </div>
             </section>
@@ -334,19 +355,12 @@ function Index() {
                 <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
                   Upload a track and preview the visual before you make an account.
                 </p>
-                <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+                <div className="mt-7 flex justify-center">
                   <Link
                     to="/create"
                     className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-aura-gradient px-7 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
                   >
                     {LANDING_PRIMARY_CTA} <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    to="/auth"
-                    search={{ mode: "signin" }}
-                    className="inline-flex h-12 items-center justify-center rounded-full glass-strong px-7 text-sm font-medium"
-                  >
-                    {LANDING_SIGNIN_CTA}
                   </Link>
                 </div>
               </div>
@@ -385,7 +399,7 @@ function HeroDropZone() {
         setDrag(false);
         hand(e.dataTransfer.files?.[0]);
       }}
-      className={`mt-5 flex w-full max-w-md cursor-pointer flex-col items-center justify-center rounded-2xl px-5 py-3.5 text-center transition-all glass-strong press-depth ${
+      className={`mt-4 flex w-full max-w-md cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left transition-all glass press-depth ${
         drag ? "scale-[1.01] ring-2 ring-primary/70 shadow-[0_0_54px_-20px_var(--aura-pink)]" : "hover:border-foreground/20"
       }`}
     >
@@ -395,13 +409,15 @@ function HeroDropZone() {
         className="hidden"
         onChange={(e) => hand(e.target.files?.[0])}
       />
-      <span className="grid h-9 w-9 place-items-center rounded-full glass">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full glass">
         <UploadCloud className="h-4 w-4 text-foreground/85" />
       </span>
-      <div className="mt-2 font-display text-base sm:text-lg">Or drop a track here</div>
-      <div className="mt-1 text-xs text-muted-foreground">
-        MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC · 100 MB max
-      </div>
+      <span className="min-w-0">
+        <span className="block text-sm text-foreground/90">Or drop a track here</span>
+        <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+          {LANDING_RIGHTS_NOTE} MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC · 100 MB max
+        </span>
+      </span>
     </label>
   );
 }

@@ -1495,7 +1495,7 @@ export function AuraLinkBuilder() {
             )}
 
             {/* Theme */}
-            <Section title="Choose a vibe">
+            <Section title="Choose a theme">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                 {THEME_LIST.map((t) => (
                   <button
@@ -1643,7 +1643,7 @@ export function AuraLinkBuilder() {
               {theme === "custom" && !auraMatchId && (
                 <div className="mt-4 rounded-2xl glass-strong p-4 space-y-3">
                   <div className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    Build your custom vibe
+                    Build your custom theme
                   </div>
                   <div className="grid grid-cols-2 gap-3">
 
@@ -1673,7 +1673,7 @@ export function AuraLinkBuilder() {
                     onChange={(e) =>
                       setCustomTheme((c) => ({ ...c, name: e.target.value.slice(0, 32) }))
                     }
-                    placeholder="Name this vibe (optional)"
+                    placeholder="Name this theme (optional)"
                     className="w-full rounded-lg bg-background/40 border border-border/60 px-3 h-9 text-sm outline-none focus:border-foreground/25"
                   />
                 </div>

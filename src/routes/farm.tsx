@@ -136,8 +136,10 @@ function FarmPage() {
                 <div className="mb-5 flex flex-wrap gap-1.5">
                   {([
                     ["all", "All"],
-                    ["upload", "Uploaded Audio"],
-                    ["raw_recording", "Raw Aura"],
+                    ["upload", "Uploaded audio"],
+                    ...((auras ?? []).some((a) => a.sourceType === "raw_recording")
+                      ? ([["raw_recording", "Recordings"]] as const)
+                      : []),
                   ] as const).map(([key, label]) => (
                     <button
                       key={key}
