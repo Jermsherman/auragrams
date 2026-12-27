@@ -114,8 +114,8 @@ function PricingPage() {
       <main className="flex-1 mx-auto w-full max-w-6xl px-5 sm:px-8 py-10 sm:py-16 pb-28 sm:pb-20">
         <div className="text-center max-w-2xl mx-auto">
           <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight">
-            One price for the parts of music you{" "}
-            <span className="text-aura-gradient">don&apos;t want to do.</span>
+            Simple plans for saving songs{" "}
+            <span className="text-aura-gradient">and sharing your page.</span>
           </h1>
           <p className="mt-4 text-sm sm:text-base text-muted-foreground">
             Start free. Upgrade when you release more. Cancel any time and keep everything

@@ -82,7 +82,7 @@ export function CommandHome({ name }: { name?: string | null }) {
           {name ? `What are we making, ${name}?` : "What are we making today?"}
         </h1>
         <p className="mt-3 text-sm sm:text-base text-muted-foreground">
-          Auragram handles the parts of music you don&apos;t want to do, so you can keep making music.
+          Upload a song, shape its Aura, and share it when you are ready.
         </p>
       </div>
 

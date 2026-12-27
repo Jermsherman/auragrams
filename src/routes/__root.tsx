@@ -33,8 +33,8 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Auragram — Music-first identity platform" },
-      { name: "description", content: "Turn any song into a playable Aura. Share your sound with an AuraLink — a music-first link page with playable Auras." },
+      { title: "Auragram — Turn a song into a living Aura" },
+      { name: "description", content: "Upload a song, get a living Aura, and share the song or your artist page." },
       { name: "author", content: "Auragram" },
       { property: "og:site_name", content: "Auragram" },
       { property: "og:type", content: "website" },

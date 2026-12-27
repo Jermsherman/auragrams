@@ -31,11 +31,11 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What phase is Auragram in?",
-        a: "Auragram is in Beta v1.0. The full core journey — create, save, collect, publish, share, discover, and connect — works end to end. Visuals, limits, discovery ranking, and experimental tools will continue to evolve during beta.",
+        a: "Auragram is in beta. You can create, save, share, discover, and connect today. Visuals, limits, discovery ranking, and experimental tools will continue to evolve.",
       },
       {
-        q: "What can I do in Beta v1.0?",
-        a: "Create an Aura from uploaded audio, save it to My Auras, write its story, customize its reactive visual, build a public AuraLink with streaming links, view 30-day page insights, publish an artist profile, discover Auras, follow artists, react without signing in, and comment when signed in.",
+        q: "What can I do right now?",
+        a: "Create an Aura from uploaded audio, save it to My Auras, add moods and an artist note, choose a core shape, build a public artist page with streaming links, view page insights, publish an artist profile, discover Auras, follow artists, react without signing in, and comment when signed in.",
       },
       {
         q: "How is this different from a normal link-in-bio page?",
@@ -43,7 +43,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What is an Aura?",
-        a: "An Aura is the visual identity of a single track. It carries a palette, a mood set, a musical key, reactive bands that move with the audio, collectible traits, and a story you write. It has its own page and can be added to your AuraLink.",
+        a: "An Aura is the visual for one song. It carries a palette, optional mood words, a core shape, and reactive bands that move with the audio. Track details such as key and tempo stay separate from Aura style and your artist note. Each Aura has its own page and can be added to your artist page.",
       },
       {
         q: "What is an Aurascope?",
@@ -51,7 +51,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What is an AuraLink?",
-        a: "An AuraLink is your public, shareable music page. It can hold your saved Auras, your streaming links, your artist name and avatar, and a theme you customize. It lives at your own slug and you can update it any time.",
+        a: "An AuraLink is your public artist page. It can hold playable songs, streaming links, your artist name and avatar, and a theme you customize. It lives at your own slug and you can update it any time.",
       },
       {
         q: "How do Auras, AuraLinks, profiles, and Discover work together?",
@@ -63,16 +63,16 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Is Auragram finished?",
-        a: "Auragram is a working Beta v1.0, not a finished product. The complete core journey works end to end, but features, visuals, ranking, and limits will keep changing as the beta grows.",
+        a: "Auragram is a working beta, not a finished product. The core journey works end to end, but features, visuals, ranking, and limits will keep changing as it grows.",
       },
     ],
   },
   {
     id: "non-static-link",
-    title: "The Non-Static Music Link",
+    title: "Playable artist pages",
     items: [
       {
-        q: "What makes an AuraLink 'non-static'?",
+        q: "What makes an artist page playable?",
         a: "Every Aura on the page is playable in place, and while it plays the visual reacts to the actual audio — the waveform ring moves with the mix, the halo swells on bass, pings fire on transients. Nothing on the page is a fixed image.",
       },
       {
@@ -99,7 +99,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "Create Aura",
-        a: "Upload an audio file, shape the Aura with optional mood words, tell Auragram whether the track has vocals, customize the reactive bands, and generate the Aura.",
+        a: "Upload an audio file, add track details, shape the Aura with optional mood words and a core shape, tell Auragram whether the track has vocals, customize the reactive bands, and generate the Aura.",
       },
       {
         q: "My Auras",
@@ -127,11 +127,11 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Share cards and story exports",
-        a: "Export an Aura as an image card sized for Instagram Stories and TikTok, with the orb, song info, and traits baked in.",
+        a: "Save artwork from a song page as an image you can post. Share cards include the visual, song title, and the words you choose to show.",
       },
       {
-        q: "Song personality profile and traits",
-        a: "Each Aura gets a written personality profile and a set of traits derived from its audio — things like bass weight, tempo, and brightness — with an explanation of where each trait came from.",
+        q: "Track details, Aura style, and artist note",
+        a: "A song page separates Track details (estimates from the recording), Aura style (your visual choices), and Moods & artist note (the words you approve).",
       },
       {
         q: "Auracles",
@@ -160,8 +160,8 @@ export const FAQ: FaqSection[] = [
         a: "Up to four. Moods shape both the palette and the atmospheric effects around the orb.",
       },
       {
-        q: "Who writes the Aura story?",
-        a: "You do. Auragram generates the visual, the traits, and the personality profile, but the story in your own words is yours to write and edit at any time.",
+        q: "Who writes the artist note?",
+        a: "You do. Auragram builds the visual from the recording and your Aura style choices. The artist note is yours to write and edit.",
       },
       {
         q: "Is my audio analyzed on a server?",
@@ -175,15 +175,15 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "Can I choose my own colors?",
-        a: "Yes. Color Influence lets you suggest a single color, build a palette, describe a color vibe in words, or let Auragram decide.",
+        a: "The base palette comes from the song. You can change the core shape and other Aura style choices later. Moods and the artist note are chosen separately.",
       },
       {
         q: "Can I change an Aura after creating it?",
-        a: "Yes. You can edit the palette, moods, vibe note, story, and public identity from the Aura's page.",
+        a: "Yes. You can edit Aura style, moods, the artist note, and public identity from the song page.",
       },
       {
-        q: "What is the vibe note?",
-        a: "One short quoted line that captures the feel of the track. It appears on the Aura profile and can be regenerated or rewritten.",
+        q: "What is the artist note?",
+        a: "A short note in your own words. It appears with the moods on the song page, separate from track details.",
       },
       {
         q: "Can I customize the reactive bands?",
@@ -291,7 +291,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What happens to my guest Aura when I sign up?",
-        a: "It's claimed into your account with its audio intact, and you're taken straight to AuraLink setup.",
+        a: "It's claimed into your account with its audio intact, and you're taken to artist page setup.",
       },
       {
         q: "What does the Anonymous option actually do?",
@@ -375,7 +375,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Some experimental tools are hidden in beta",
-        a: "Auracles, lore, raw recording, story export, influence tools, and some advanced palette controls are outside the Beta v1.0 core experience. Public profiles, discovery, follows, reactions, comments, and AuraLink insights are active.",
+        a: "Auracles, lore, raw recording, story export, influence tools, and some advanced palette controls are outside the core experience. Public profiles, discovery, follows, reactions, comments, and artist page insights are active.",
       },
     ],
   },
@@ -414,11 +414,19 @@ export const FAQ: FaqSection[] = [
 export function getHomepageFaqs(): FaqItem[] {
   const keys: { section: string; q: string }[] = [
     { section: "mission", q: "What is an Aura?" },
+    { section: "accounts", q: "Do I need an account to try it?" },
     { section: "mission", q: "What is an AuraLink?" },
-    { section: "non-static-link", q: "What makes an AuraLink 'non-static'?" },
     { section: "uploads", q: "Can I create an Aura from a Spotify or SoundCloud link?" },
   ];
   return keys
     .map(({ section, q }) => FAQ.find((s) => s.id === section)?.items.find((it) => it.q === q))
-    .filter((x): x is FaqItem => Boolean(x));
+    .filter((x): x is FaqItem => Boolean(x))
+    .map((item) =>
+      item.q === "What is an Aura?"
+        ? {
+            q: item.q,
+            a: "An Aura is the living picture of one song. Color and motion come from the recording. You choose the mood words and the artist note people see. The song page also shows details like tempo and key.",
+          }
+        : item,
+    );
 }

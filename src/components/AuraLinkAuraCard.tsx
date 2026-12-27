@@ -29,6 +29,9 @@ type Props = {
   onPlayingChange: (id: string | null) => void;
   selected?: boolean;
   onSelect?: () => void;
+  /** Sample pages keep playback local and do not open a song URL. */
+  songLinks?: boolean;
+  localAudio?: boolean;
 };
 
 export function AuraLinkAuraCard({
@@ -41,6 +44,8 @@ export function AuraLinkAuraCard({
   onPlayingChange,
   selected = false,
   onSelect,
+  songLinks = true,
+  localAudio = false,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const { analyserRef, metricsRef, ensureGraph, resume } = useAudioAnalyser(audioRef);
@@ -82,7 +87,7 @@ export function AuraLinkAuraCard({
     const onError = () => {
       setPlaying(false);
       // A signed playback URL may have expired mid-session — ask for a fresh one once.
-      if (!refreshedRef.current) {
+      if (!localAudio && !refreshedRef.current) {
         refreshedRef.current = true;
         void getAuraPlayback(aura.id, { force: true }).then((res) => {
           if ("url" in res) setSrc(res.url);
@@ -106,7 +111,7 @@ export function AuraLinkAuraCard({
       a.removeEventListener("ended", onEnded);
       a.removeEventListener("error", onError);
     };
-  }, [aura.id, aura.audioDurationSeconds, onPlayingChange]);
+  }, [aura.id, aura.audioDurationSeconds, localAudio, onPlayingChange]);
 
   const toggle = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -242,14 +247,16 @@ export function AuraLinkAuraCard({
             </div>
           )}
 
-          <Link
-            to="/aura/$id"
-            params={{ id: aura.id }}
-            className="inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm font-medium border border-foreground/20 hover:border-foreground/40 transition-colors"
-            style={{ color: themeAccent }}
-          >
-            Open Aura <ArrowUpRight className="h-4 w-4" />
-          </Link>
+          {songLinks && (
+            <Link
+              to="/aura/$id"
+              params={{ id: aura.id }}
+              className="inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm font-medium border border-foreground/20 hover:border-foreground/40 transition-colors"
+              style={{ color: themeAccent }}
+            >
+              Open Aura <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          )}
         </>
       ) : isQueue ? (
         <button

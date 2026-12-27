@@ -70,7 +70,7 @@ function DiscoverPage() {
       <main className="flex-1 mx-auto w-full max-w-2xl px-5 sm:px-8 py-10">
         <h1 className="text-3xl sm:text-4xl tracking-tight">Discover</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Living Auras from artists across Auragram. React, comment, follow.
+          Songs and Auras from artists on Auragram. Listen, react, and follow.
         </p>
 
         <div className="mt-6 inline-flex rounded-full border border-border/60 p-1 bg-card/40">

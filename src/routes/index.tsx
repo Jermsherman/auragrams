@@ -1,37 +1,44 @@
-import { createFileRoute, Link, useHydrated, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
-import { OrbVisual } from "@/components/OrbVisual";
-import { Aurascope } from "@/components/Aurascope";
 import { AuraAtmosphere } from "@/components/AuraAtmosphere";
 import { RecentAurasShelf } from "@/components/RecentAurasShelf";
 import { CommandHome } from "@/components/CommandHome";
-import { ArrowRight, Sparkles, Share2, Wand2, Link2, UploadCloud } from "lucide-react";
+import { LandingArtistPreview } from "@/components/LandingArtistPreview";
+import { LandingPlanetHero } from "@/components/LandingPlanetHero";
+import { LandingUpload } from "@/components/LandingUpload";
+import { PlanetAura } from "@/components/PlanetAura";
+import { ArrowRight } from "lucide-react";
 
 import { FaqPreview } from "@/components/FaqPreview";
 import { useAuth } from "@/hooks/useAuth";
+import { flags } from "@/lib/featureFlags";
 import {
-  SHOWCASE_AURAS,
-  pickRandomShowcase,
-  pickContrastingShowcase,
-  type ShowcaseAura,
-} from "@/lib/showcaseAuras";
+  LANDING_FREE_NOTE,
+  LANDING_HEADLINE,
+  LANDING_HEADLINE_ACCENT,
+  LANDING_PRIMARY_CTA,
+  LANDING_STEPS,
+  LANDING_SUBHEAD,
+} from "@/lib/landingCopy";
+import { SHOWCASE_AURAS, pickRandomShowcase, type ShowcaseAura } from "@/lib/showcaseAuras";
+import { PLANET_LOOKS } from "@/lib/planetAura";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Auragram — Give your music a living identity" },
+      { title: "Auragram — Turn a song into a living Aura" },
       {
         name: "description",
         content:
-          "Auragram handles the parts of music you don't want to do. Turn any song into a living Aura, share it on a music-first AuraLink, and keep creating.",
+          "Upload a song, get a living Aura that moves with the music, and share the song or your artist page.",
       },
-      { property: "og:title", content: "Auragram — Give your music a living identity" },
+      { property: "og:title", content: "Auragram — Turn a song into a living Aura" },
       {
         property: "og:description",
         content:
-          "Turn songs into living Auras and share them with an AuraLink — a music-first link page with playable Auras.",
+          "Upload a song, shape its Aura, and share a playable song page or artist page.",
       },
       { property: "og:url", content: "https://auragrams.lovable.app/" },
       { property: "og:type", content: "website" },
@@ -42,33 +49,37 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+function prefersReducedMotion() {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function Index() {
   const { user, profile } = useAuth();
   const hydrated = useHydrated();
   const signedIn = hydrated && !!user;
 
-
-
-  // SSR-safe: pick the first showcase on the server, then randomize on the client.
   const [showcase, setShowcase] = useState<ShowcaseAura>(SHOWCASE_AURAS[0]);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [heroOrbSize, setHeroOrbSize] = useState("200px");
   useEffect(() => {
     setShowcase(pickRandomShowcase());
-  }, []);
-  const contrasting = pickContrastingShowcase(showcase.id);
-
-  // Slow auto-rotation through the showcase Auras.
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      setShowcase((cur) => {
-        const i = SHOWCASE_AURAS.findIndex((s) => s.id === cur.id);
-        return SHOWCASE_AURAS[(i + 1) % SHOWCASE_AURAS.length];
-      });
-    }, 7000);
-    return () => window.clearInterval(t);
+    setReduceMotion(prefersReducedMotion());
+    const updateOrb = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (w >= 1024) setHeroOrbSize(`${Math.min(Math.round(w * 0.36), 460)}px`);
+      else if (h <= 600) setHeroOrbSize(`${Math.min(Math.round(w * 0.62), 200)}px`);
+      else if (h <= 860) setHeroOrbSize(`${Math.min(Math.round(w * 0.7), 268)}px`);
+      else setHeroOrbSize(`${Math.min(Math.round(w * 0.74), 300)}px`);
+    };
+    updateOrb();
+    window.addEventListener("resize", updateOrb);
+    return () => window.removeEventListener("resize", updateOrb);
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-clip">
       <Nav />
       <main className="relative z-10 flex-1">
         {signedIn && (
@@ -78,290 +89,154 @@ function Index() {
           </section>
         )}
 
-        {/* HERO */}
         <section className={signedIn ? "hidden" : "relative overflow-hidden"}>
           <AuraAtmosphere personality={showcase.palette} />
-          <div className="mx-auto max-w-2xl px-5 sm:px-8 pt-3 pb-10 sm:pt-10 sm:pb-18 flex flex-col items-center text-center animate-fade-up">
-            <div className="relative grid max-w-[340px] place-items-center sm:max-w-none before:absolute before:inset-[12%] before:-z-10 before:rounded-full before:bg-[var(--surface-light)] before:opacity-70 before:blur-3xl">
-              <Aurascope
-                key={showcase.id}
-                aura={{
-                  palette: showcase.palette,
-                  colors: showcase.colors,
-                  seed: showcase.seed,
-                  auraName: showcase.trackTitle,
-                }}
-                size="large"
-                mode="minimal"
-                hero
-                className="animate-fade-in"
-                showLabel={false}
-              />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] opacity-80" aria-hidden>
+            <div
+              className="absolute left-1/2 top-6 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl lg:left-[68%] lg:h-[28rem] lg:w-[28rem]"
+              style={{ background: "radial-gradient(circle, oklch(0.72 0.2 310 / 0.45), transparent 70%)" }}
+            />
+          </div>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-3 px-5 pb-8 pt-1 sm:px-8 sm:pb-16 sm:pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:pt-8">
+            <div className="order-1 grid place-items-center lg:order-2">
+              <LandingPlanetHero animate={!reduceMotion} size={heroOrbSize} />
             </div>
-            <h1 className="mt-5 sm:mt-8 font-display text-4xl sm:text-6xl leading-[1.05] font-semibold tracking-tight mask-wipe">
-              Give Your Music <br />
-              <span className="text-aura-gradient-live">A Living Identity.</span>
-            </h1>
 
-            <p
-              className="mt-4 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-md reveal-up"
-              style={{ animationDelay: "220ms" }}
-            >
-              Every song has an aura. Upload one and claim yours — Auragram handles the parts of music you don't want to do, so you can keep making music.
-            </p>
-
-            {/* Inline drop zone — the hero action */}
-            <HeroDropZone />
-
-            <p className="mt-3 text-[11px] uppercase tracking-[0.24em] text-muted-foreground/80">
-              Free · No account needed to preview
-            </p>
+            <div className="order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left animate-fade-up">
+              <h1 className="font-display text-[1.85rem] leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
+                {LANDING_HEADLINE}{" "}
+                <span className="text-aura-gradient-live">{LANDING_HEADLINE_ACCENT}</span>
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-lg">
+                {LANDING_SUBHEAD}
+              </p>
+              <div className="mt-4 flex w-full max-w-md flex-col items-center gap-2 lg:items-start">
+                <LandingUpload />
+              </div>
+              <p className="mt-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground/80">
+                {LANDING_FREE_NOTE}
+              </p>
+            </div>
           </div>
         </section>
 
         <RecentAurasShelf />
 
-
-        {/* WHAT IS AN AURA */}
-        <section
-          id="what-is-an-aura"
-          className="mx-auto max-w-6xl px-5 sm:px-8 pb-14 sm:pb-20 scroll-mt-24"
-        >
-          <div className="rounded-3xl glass-hero hairline-aura p-7 sm:p-11 relative overflow-hidden">
-            <div className="text-center max-w-2xl mx-auto">
-              <h2 className="font-display text-3xl sm:text-4xl tracking-tight">
-                What exactly is an <span className="text-aura-gradient">Aura?</span>
+        {!signedIn && (
+          <>
+            <section className="mx-auto max-w-6xl px-5 pb-14 sm:px-8 sm:pb-20">
+              <h2 className="text-center font-display text-3xl tracking-tight sm:text-4xl">
+                Try a few looks
               </h2>
-              <p className="mt-4 text-muted-foreground">
-                An Aura is a living visual identity generated from your music&apos;s mood,
-                key, rhythm, and atmosphere.
+              <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
+                Spin a finish, then upload a song to make one from your own recording.
               </p>
-            </div>
+              <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-5">
+                {PLANET_LOOKS.map((look) => (
+                  <div
+                    key={look.id}
+                    className="relative overflow-hidden rounded-3xl glass-hero px-2 py-5 text-center sm:p-6"
+                  >
+                    <div className="relative grid place-items-center">
+                      <PlanetAura
+                        seed={look.seed}
+                        colors={look.colors}
+                        settings={look.settings}
+                        animate={!reduceMotion}
+                        size="min(28vw, 148px)"
+                        label={`${look.label} look`}
+                        deferUntilVisible
+                      />
+                    </div>
+                    <p className="relative mt-3 font-display text-sm sm:text-base">{look.label}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-            <div className="mt-10 grid md:grid-cols-2 gap-10 items-center">
-              <div className="grid place-items-center">
-                <Aurascope
-                  aura={{
-                    palette: contrasting.palette,
-                    colors: contrasting.colors,
-                    seed: contrasting.seed,
-                    auraName: contrasting.trackTitle,
-                  }}
-                  size="medium"
-                  mode="minimal"
-                  hero
-                  showLabel={false}
+            <section className="mx-auto max-w-5xl px-5 pb-14 sm:px-8 sm:pb-20">
+              <div className="relative overflow-hidden rounded-3xl glass-hero p-6 sm:p-11">
+                <div
+                  className="absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-40 blur-3xl"
+                  style={{ background: "radial-gradient(circle, oklch(0.7 0.22 310 / 0.6), transparent 70%)" }}
                 />
-              </div>
-
-              <div className="space-y-5">
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
-                    Generated From
-                  </div>
-                  <div className="mt-1 font-display text-xl text-aura-gradient">
-                    &ldquo;{contrasting.trackTitle}&rdquo;
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
-                    Mood Tags
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {contrasting.moodTags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center rounded-full glass px-3 h-7 text-xs text-foreground/85"
+                <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+                  <div>
+                    <div className="inline-flex h-7 items-center gap-2 rounded-full glass px-3 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
+                      Sample artist page
+                    </div>
+                    <h2 className="mt-4 font-display text-3xl tracking-tight sm:text-4xl">
+                      See what a fan can{" "}
+                      <span className="text-aura-gradient">open and play.</span>
+                    </h2>
+                    <p className="mt-3 max-w-xl text-muted-foreground">
+                      An artist page holds playable songs, a personal note, and the links you choose.
+                      Audio starts only when someone presses Play.
+                    </p>
+                    {flags.enableSampleArtistPage ? (
+                      <Link
+                        to="/sample"
+                        className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-aura-gradient px-6 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
                       >
-                        {tag}
-                      </span>
-                    ))}
+                        View a sample artist page <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    ) : (
+                      <p className="mt-6 text-sm text-muted-foreground">
+                        A working sample page will open here once authorized tracks are ready.
+                      </p>
+                    )}
                   </div>
+                  <LandingArtistPreview animate={!reduceMotion} />
                 </div>
-
-                <div className="flex items-baseline gap-2 text-sm">
-                  <span className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    Detected Key
-                  </span>
-                  <span className="text-foreground/90">{contrasting.musicalKey}</span>
-                </div>
-
-                <p className="text-sm italic text-foreground/80 border-l-2 border-foreground/20 pl-3">
-                  &ldquo;{contrasting.vibeDescription}&rdquo;
-                </p>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
 
-        {/* HOW IT WORKS — simplified to 3 outcome-led steps */}
-        <section id="how-it-works" className="mx-auto max-w-6xl px-5 sm:px-8 py-14 sm:py-20">
-          <h2 className="font-display text-3xl sm:text-4xl tracking-tight text-center">
-            How it works
-          </h2>
-          <div className="mt-9 grid sm:grid-cols-3 gap-5">
-            {[
-              { n: "01", t: "Upload a song", d: "Any track you have the rights to. Audio only — links come later." },
-              { n: "02", t: "Reveal its Aura", d: "One canonical Aura per song. Deterministic — no rerolls, ever." },
-              { n: "03", t: "Share the artifact", d: "Put it on your AuraLink or share the page directly." },
-            ].map((s) => (
-              <div
-                key={s.n}
-                className="glass-card rounded-2xl p-6 sm:p-7 hover:border-foreground/15 transition-colors"
-              >
-                <div className="font-display text-aura-gradient text-sm tracking-[0.3em]">
-                  {s.n}
-                </div>
-                <h3 className="mt-3 font-display text-xl">{s.t}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{s.d}</p>
-              </div>
-            ))}
-          </div>
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            Create a free account to save your Aura.
-          </p>
-        </section>
-
-        {/* AURALINK SPOTLIGHT */}
-        <section className="mx-auto max-w-5xl px-5 sm:px-8 pb-14 sm:pb-20">
-          <div className="rounded-3xl glass-hero p-7 sm:p-11 relative overflow-hidden">
-            <div className="absolute -top-20 -right-20 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: "radial-gradient(circle, oklch(0.7 0.22 310 / 0.6), transparent 70%)" }} />
-            <div className="relative">
-              <div className="inline-flex items-center gap-2 rounded-full glass px-3 h-7 text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                <Link2 className="h-3 w-3" /> AuraLink
-              </div>
-              <h2 className="mt-4 font-display text-3xl sm:text-4xl tracking-tight">
-                AuraLink is <span className="text-aura-gradient">a music-first link page with playable Auras.</span>
+            <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
+              <h2 className="text-center font-display text-3xl tracking-tight sm:text-4xl">
+                How it works
               </h2>
-              <p className="mt-3 text-muted-foreground max-w-xl">
-                One playable page built for bios, stories, DMs, and rollouts — streaming links, social profiles, and Auras that play right inside your link.
-              </p>
-              <ul className="mt-6 grid sm:grid-cols-2 gap-2.5 text-sm text-foreground/85 max-w-xl">
-                <li className="flex gap-2"><span className="text-aura-gradient">›</span> Add Auras that play right inside your link.</li>
-                <li className="flex gap-2"><span className="text-aura-gradient">›</span> Add Spotify, Apple Music, SoundCloud, YouTube, and more.</li>
-                <li className="flex gap-2"><span className="text-aura-gradient">›</span> Share one clean, playable music-first link.</li>
-                <li className="flex gap-2"><span className="text-aura-gradient">›</span> Make your profile feel alive, not generic.</li>
-              </ul>
-              <Link
-                to="/auralink/create"
-                className="mt-8 inline-flex items-center gap-2 rounded-full bg-aura-gradient text-primary-foreground px-6 h-12 text-sm font-medium shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
-              >
-                Build AuraLink <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* OUTCOME-FOCUSED FEATURE CARDS */}
-        <section className="mx-auto max-w-6xl px-5 sm:px-8 pb-14 sm:pb-20">
-          <div className="grid sm:grid-cols-3 gap-5">
-            {[
-              {
-                I: Sparkles,
-                t: "Turn Music Into Visual Identity",
-                d: "Every track becomes a living Aura.",
-              },
-              {
-                I: Share2,
-                t: "Share Your Sound",
-                d: "Create a playable AuraLink for releases, bios, stories, and DMs.",
-              },
-              {
-                I: Wand2,
-                t: "Stand Out",
-                d: "Give every song its own visual identity instead of another generic link.",
-              },
-            ].map(({ I, t, d }) => (
-              <div key={t} className="glass-card rounded-2xl p-6 sm:p-7 relative">
-                <I className="h-5 w-5 text-foreground/80" />
-                <h3 className="mt-4 font-display text-xl">{t}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{d}</p>
+              <div className="mt-9 grid gap-5 sm:grid-cols-3">
+                {LANDING_STEPS.map((s) => (
+                  <div
+                    key={s.n}
+                    className="glass-card rounded-2xl p-6 transition-colors hover:border-foreground/15 sm:p-7"
+                  >
+                    <div className="font-display text-sm tracking-[0.3em] text-aura-gradient">{s.n}</div>
+                    <h3 className="mt-3 font-display text-xl">{s.t}</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">{s.d}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
+              <p className="mt-8 text-center text-sm text-muted-foreground">
+                Preview one Aura without an account. Sign in when you want to save it.
+              </p>
+            </section>
 
-        {/* FAQ PREVIEW */}
-        <FaqPreview />
+            <FaqPreview />
 
-        {/* FINAL CTA */}
-        <section className="relative">
-          <div className="mx-auto max-w-4xl px-5 sm:px-8 py-18 sm:py-20 text-center relative">
-            <div className="absolute inset-0 -z-10 grid place-items-center">
-              <OrbVisual size={520} className="opacity-50 blur-md" />
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-
-              <Link
-                to="/create"
-                className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
-              >
-                {signedIn ? "Create Aura" : "Claim Your Aura"} <ArrowRight className="h-4 w-4" />
-              </Link>
-              {signedIn && (
-                <Link
-                  to="/auralink/create"
-                  className="inline-flex items-center justify-center gap-2 rounded-full px-7 h-12 text-sm font-medium glass-strong"
-                >
-                  <Link2 className="h-4 w-4" /> Build AuraLink
-                </Link>
-              )}
-            </div>
-          </div>
-        </section>
+            <section className="relative">
+              <div className="relative mx-auto max-w-4xl px-5 py-16 text-center sm:px-8 sm:py-20">
+                <h2 className="font-display text-3xl tracking-tight sm:text-4xl">
+                  Hear the song. See the Aura.
+                </h2>
+                <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
+                  Upload a track and preview the visual before you make an account.
+                </p>
+                <div className="mt-7 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => document.querySelector<HTMLButtonElement>("[data-testid=landing-upload]")?.click()}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-aura-gradient px-7 text-sm font-medium text-primary-foreground shadow-[0_0_50px_-10px_oklch(0.7_0.2_310/0.9)]"
+                  >
+                    {LANDING_PRIMARY_CTA} <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </main>
       <Footer />
     </div>
   );
 }
-
-function HeroDropZone() {
-  const navigate = useNavigate();
-  const [drag, setDrag] = useState(false);
-
-  const hand = async (f: File | undefined | null) => {
-    if (!f) return;
-    if (!f.type.startsWith("audio/") && !/\.(mp3|wav|m4a|aac|ogg|webm|flac)$/i.test(f.name)) {
-      return;
-    }
-    const { setLandingFile } = await import("@/lib/landingHandoff");
-    setLandingFile(f);
-    navigate({ to: "/create" });
-  };
-
-  return (
-    <label
-      onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDrag(false);
-        hand(e.dataTransfer.files?.[0]);
-      }}
-      className={`mt-7 w-full max-w-md cursor-pointer rounded-2xl px-6 py-5 sm:py-6 flex flex-col items-center justify-center text-center transition-all glass-strong press-depth ${
-        drag ? "ring-2 ring-primary/70 scale-[1.01] shadow-[0_0_54px_-20px_var(--aura-pink)]" : "hover:border-foreground/20"
-      }`}
-    >
-      <input
-        type="file"
-        accept="audio/*"
-        className="hidden"
-        onChange={(e) => hand(e.target.files?.[0])}
-      />
-      <span className="grid h-10 w-10 place-items-center rounded-full glass">
-        <UploadCloud className="h-5 w-5 text-foreground/85" />
-      </span>
-      <div className="mt-2.5 font-display text-lg sm:text-xl">
-        Drop a track. Get your Aura.
-      </div>
-      <div className="mt-1 text-xs text-muted-foreground">
-        MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC · 100 MB max, larger files auto-compress
-      </div>
-      <div className="mt-4 inline-flex items-center justify-center gap-2 rounded-full px-6 h-11 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_40px_-12px_oklch(0.7_0.2_310/0.9)]">
-        Claim Your Aura <ArrowRight className="h-4 w-4" />
-      </div>
-    </label>
-  );
-}
-

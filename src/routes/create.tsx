@@ -80,17 +80,17 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/create")({
   head: () => ({
     meta: [
-      { title: "Gain an Aura — Auragram" },
+      { title: "Create an Aura — Auragram" },
       {
         name: "description",
         content:
-          "Upload a sound or record a Raw Aura. Auragram turns it into a living visual identity you can share.",
+          "Upload a song. Auragram turns it into a living visual you can preview and share.",
       },
-      { property: "og:title", content: "Gain an Aura — Auragram" },
+      { property: "og:title", content: "Create an Aura — Auragram" },
       {
         property: "og:description",
         content:
-          "Upload a sound or record a Raw Aura. Auragram turns it into a living visual identity you can share.",
+          "Upload a song. Auragram turns it into a living visual you can preview and share.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -712,10 +712,12 @@ function CreatePage() {
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
             {mode === "auracle"
               ? "Upload multiple tracks at once. We'll turn each into an Aura and group them into a living project."
-              : "Upload a sound or record a Raw Aura. Auragram turns it into a living visual identity you can share."}
+              : flags.enableRawRecording
+                ? "Upload a song or record a Raw Aura. Auragram turns it into a living visual you can share."
+                : "Upload a song. Auragram turns it into a living visual you can preview and share."}
           </p>
           <div className="mt-3 flex justify-center">
-            <HelpLink hash="creating-auras" />
+            <HelpLink hash="how-it-works" />
           </div>
         </div>
 
@@ -729,7 +731,7 @@ function CreatePage() {
             >
               Sign up
             </Link>{" "}
-            to save it and build your music-first AuraLink. Guest previews expire after 72 hours.
+            to save it and build your artist page. Guest previews expire after 72 hours.
           </div>
         )}
 
@@ -941,7 +943,7 @@ function CreatePage() {
                         </div>
                         <p className="font-display text-base">Drop your track here</p>
                         <p className="text-[11px] uppercase tracking-[0.24em] text-muted-foreground">
-                          .mp3 · .wav · 100 MB limit
+                          MP3, WAV, M4A, AAC, OGG, WEBM, or FLAC · 100 MB limit
                         </p>
                       </div>
                     ) : (
@@ -973,13 +975,8 @@ function CreatePage() {
                   </label>
                   {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
                   <p className="text-xs text-muted-foreground text-center mt-3">
-                    MP3, WAV, M4A, AAC, or OGG · 100 MB maximum. Larger files compress after you generate.
+                    Larger files compress after you generate.
                   </p>
-                  {isGuest && (
-                    <p className="text-xs text-muted-foreground text-center mt-1">
-                      This preview expires after 72 hours. Sign up to keep it permanently.
-                    </p>
-                  )}
                   </StepSection>
                 </>
               ) : (
@@ -995,7 +992,7 @@ function CreatePage() {
               )}
 
               {/* Fields */}
-              <StepSection number="2" title="Song details" description="Add the title and choose how your identity appears.">
+              <StepSection number="2" title="Song info" description="Add the title and choose how your identity appears.">
               <div className="grid sm:grid-cols-2 gap-3">
                 <Field
                   label={mode === "raw" ? "Title · optional" : "Track title"}

@@ -18,13 +18,13 @@ export const Route = createFileRoute("/farm")({
       {
         name: "description",
         content:
-          "Manage and explore your growing collection of sonic identities and living Auras on Auragram.",
+          "Search, open, and share the songs and Auras you have saved on Auragram.",
       },
       { property: "og:title", content: "My Auras — Auragram" },
       {
         property: "og:description",
         content:
-          "Manage and explore your growing collection of sonic identities and living Auras on Auragram.",
+          "Search, open, and share the songs and Auras you have saved on Auragram.",
       },
       { property: "og:url", content: "https://auragrams.lovable.app/farm" },
       { name: "robots", content: "noindex" },
@@ -83,10 +83,10 @@ function FarmPage() {
             Your <span className="text-aura-gradient">Auras.</span>
           </h1>
           <p className="mt-3 text-muted-foreground">
-            Your growing collection of sonic identities.
+            Your saved songs and Auras.
           </p>
           <div className="mt-4 flex justify-center">
-            <HelpLink hash="farm" label="What is My Auras?" />
+            <HelpLink hash="mission" label="What is My Auras?" />
           </div>
         </div>
 
@@ -136,8 +136,10 @@ function FarmPage() {
                 <div className="mb-5 flex flex-wrap gap-1.5">
                   {([
                     ["all", "All"],
-                    ["upload", "Uploaded Audio"],
-                    ["raw_recording", "Raw Aura"],
+                    ["upload", "Uploaded audio"],
+                    ...((auras ?? []).some((a) => a.sourceType === "raw_recording")
+                      ? ([["raw_recording", "Recordings"]] as const)
+                      : []),
                   ] as const).map(([key, label]) => (
                     <button
                       key={key}

@@ -234,7 +234,7 @@ export function AuraShareDialog({
               active={selectedAction === "artist"}
               icon={<Link2 className="h-4 w-4" />}
               label={artistUrl ? "Share artist page" : "Create artist page"}
-              hint={artistUrl ? "Share the AuraLink" : "Publish an artist page"}
+              hint={artistUrl ? "Share the artist page" : "Publish an artist page"}
               onClick={() => setAction("artist")}
             />
           )}
@@ -253,7 +253,7 @@ export function AuraShareDialog({
             active={selectedAction === "artwork"}
             icon={<ImageIcon className="h-4 w-4" />}
             label="Save artwork"
-            hint="Export the Aura card"
+            hint="Save an image of this song"
             onClick={() => setAction("artwork")}
           />
         </div>
@@ -288,7 +288,7 @@ export function AuraShareDialog({
           {selectedAction === "artist" && (
             <div className="space-y-3" data-testid="share-artist-panel">
               <p className="text-sm text-muted-foreground">
-                The artist page is the AuraLink at /l/slug. It is a different link from the song page.
+                The artist page is a different link from the song page.
               </p>
               {artistUrl ? (
                 <div className="space-y-2">

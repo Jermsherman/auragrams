@@ -9,7 +9,7 @@ export const Route = createFileRoute("/auralink")({
       {
         name: "description",
         content:
-          "Build a music-first AuraLink — streaming, social, Auras, and your full vibe in one shareable page.",
+          "Build your artist page with playable songs, streaming links, and social links.",
       },
       { property: "og:title", content: "AuraLink — Build your link page" },
       {

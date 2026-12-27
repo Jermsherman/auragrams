@@ -705,7 +705,7 @@ export function AuraLinkBuilder() {
           <p className="mt-2 text-sm sm:text-base text-muted-foreground px-4">
             {editingId
               ? "Update your link page — changes save when you publish."
-              : "Create a music-first link page with streaming links, social links, and Auras from your Farm."}
+              : "Create an artist page with streaming links, social links, and songs from My Auras."}
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <HelpLink hash="auralinks" label="What is an AuraLink?" />
@@ -908,7 +908,7 @@ export function AuraLinkBuilder() {
                 {(
                   [
                     ["streaming_links", "Streaming Links", "Spotify, Apple Music, more"],
-                    ["auras", "Auras", "Your saved sonic identities"],
+                    ["auras", "Auras", "Your saved songs"],
                     ["mixed", "Mixed Page", "Streaming links + Auras"],
                   ] as const
                 ).map(([key, label, hint]) => {
@@ -1201,7 +1201,7 @@ export function AuraLinkBuilder() {
 
             {/* Auras block */}
             {(mode === "auras" || mode === "mixed") && (
-              <Section title="Auras from your Farm">
+              <Section title="Songs from My Auras">
                 {auras.length === 0 ? (
                   <div className="rounded-2xl border border-border/60 bg-background/30 p-6 text-center">
                     <h3 className="font-display text-lg">
@@ -1495,7 +1495,7 @@ export function AuraLinkBuilder() {
             )}
 
             {/* Theme */}
-            <Section title="Choose a vibe">
+            <Section title="Choose a theme">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                 {THEME_LIST.map((t) => (
                   <button
@@ -1643,7 +1643,7 @@ export function AuraLinkBuilder() {
               {theme === "custom" && !auraMatchId && (
                 <div className="mt-4 rounded-2xl glass-strong p-4 space-y-3">
                   <div className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    Build your custom vibe
+                    Build your custom theme
                   </div>
                   <div className="grid grid-cols-2 gap-3">
 
@@ -1673,7 +1673,7 @@ export function AuraLinkBuilder() {
                     onChange={(e) =>
                       setCustomTheme((c) => ({ ...c, name: e.target.value.slice(0, 32) }))
                     }
-                    placeholder="Name this vibe (optional)"
+                    placeholder="Name this theme (optional)"
                     className="w-full rounded-lg bg-background/40 border border-border/60 px-3 h-9 text-sm outline-none focus:border-foreground/25"
                   />
                 </div>

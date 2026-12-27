@@ -44,7 +44,7 @@ export const PLANS: Record<
   },
   studio: {
     name: "Studio",
-    tagline: "Everything, with no ceilings.",
+    tagline: "Unlimited Auras, AuraLinks, and artist identities.",
     monthly: 24,
     yearly: 199,
     productId: "studio_plan",
