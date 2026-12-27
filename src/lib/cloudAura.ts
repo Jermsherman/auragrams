@@ -9,6 +9,7 @@ import { resolveBands } from "./auraBands";
 import type { Auracle } from "./auracle";
 import { isAudioIdentity } from "./audioSignature";
 import { normalizeCoreShape, readCoreShape } from "./coreShape";
+import { readVisualStyle, visualStylePayload, type ArtworkBackup } from "./visualStyle";
 import { persistableMoodTags } from "./moodGroups";
 
 export type CloudAuraRow = {
@@ -247,6 +248,7 @@ export async function saveAuraToCloud(opts: {
       tempoBand: saved.tempoBand,
       motionKeywords: saved.motionKeywords,
       coreShape: normalizeCoreShape(saved.coreShape),
+      ...visualStylePayload(saved.visualStyle),
     },
     public_artist_name: publicArtistName,
     public_handle: publicHandle,
@@ -261,6 +263,7 @@ export async function saveAuraToCloud(opts: {
       songNote: saved.songNote ?? null,
       coreShape: normalizeCoreShape(saved.coreShape),
       soundMeasurements: saved.soundMeasurements ?? null,
+      previousArtwork: saved.previousArtwork ?? null,
     },
   };
 
@@ -421,6 +424,8 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     tempoBand?: string;
     motionKeywords?: string[];
     coreShape?: unknown;
+    version?: unknown;
+    renderer?: unknown;
   };
 
   const extra = (row.extra ?? {}) as {
@@ -435,6 +440,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     songNote?: string | null;
     coreShape?: unknown;
     soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number } | null;
+    previousArtwork?: ArtworkBackup | null;
   };
   const anon = row.visibility_mode === "anonymous";
   return {
@@ -482,6 +488,8 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     audioIdentity: isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined,
     songNote: extra.songNote || undefined,
     coreShape: readCoreShape({ coreShape: visual.coreShape ?? extra.coreShape }),
+    visualStyle: readVisualStyle(visual),
+    previousArtwork: extra.previousArtwork ?? undefined,
     soundMeasurements: extra.soundMeasurements ?? undefined,
   };
 }

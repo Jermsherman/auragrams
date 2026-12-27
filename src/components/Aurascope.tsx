@@ -9,6 +9,8 @@ import type { SavedAura } from "@/lib/farm";
 import type { BandsConfig } from "@/lib/auraBands";
 import { pickAuraEffect, type AuraEffect } from "@/lib/auraEffects";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import { PlanetAura } from "./PlanetAura";
+import { planetSettingsFromStyle, usesPlanetRenderer, type VisualStyle } from "@/lib/visualStyle";
 
 export type AurascopeSize = "large" | "medium" | "small" | "mini";
 export type AurascopeMode = "full" | "minimal" | "card" | "story";
@@ -28,6 +30,7 @@ export type AurascopeAura = {
   moods?: string[];
   energy?: number;
   coreShape?: CoreShape | unknown;
+  visualStyle?: VisualStyle;
 };
 
 type AudioAnalysisData = {
@@ -89,6 +92,7 @@ export function aurascopeAuraFromTrack(t: Track): AurascopeAura {
     artistName: t.artist,
     colors: t.colors,
     coreShape: normalizeCoreShape(t.coreShape),
+    visualStyle: t.visualStyle,
     profile: t.colors
       ? {
           palette: t.palette,
@@ -124,6 +128,7 @@ export function aurascopeAuraFromSaved(a: SavedAura): AurascopeAura {
     artistName: a.artistName,
     colors: a.colors,
     coreShape: normalizeCoreShape(a.coreShape),
+    visualStyle: a.visualStyle,
   };
 }
 
@@ -307,6 +312,7 @@ function AurascopeLens({
   const dim = SIZE_PX[size];
   const dimCss = dimension ?? (typeof dim === "number" ? `${dim}px` : dim);
   const core = normalizeCoreShape(aura.coreShape);
+  const planet = usesPlanetRenderer(aura.visualStyle, core);
   const [coreYaw, setCoreYaw] = useState(0);
   const [corePulse, setCorePulse] = useState(0);
   const spin = useOrbSpin<HTMLDivElement>(spinnable, {
@@ -334,12 +340,13 @@ function AurascopeLens({
       className={cn(
         "relative aspect-square w-full",
         radius,
-        "overflow-hidden",
+        planet ? "overflow-visible" : "overflow-hidden",
         "aurascope-housing",
       )}
       style={{ width: dimCss, height: dimCss }}
       aria-label={aura.auraName ? `Aurascope of ${aura.auraName}` : "Aurascope"}
       data-core-shape={core}
+      data-renderer={planet ? "planet-v1" : "legacy"}
     >
       {/* Outer halo tint based on aura glow */}
       <div
@@ -410,8 +417,25 @@ function AurascopeLens({
       >
         <div
           className="h-full w-full"
-          style={{ transform: core === "sphere" ? "rotate(var(--spin, 0deg))" : undefined }}
+          style={{ transform: core === "sphere" && !planet ? "rotate(var(--spin, 0deg))" : undefined }}
         >
+        {planet ? (
+          <PlanetAura
+            seed={aura.visualStyle?.seed ?? aura.seed ?? 0}
+            colors={[
+              colors.primary ?? colors.swatches?.[0] ?? "#ffc37c",
+              colors.secondary ?? colors.swatches?.[1] ?? "#fb507d",
+              colors.accent ?? colors.swatches?.[2] ?? "#7436b9",
+            ]}
+            settings={planetSettingsFromStyle(aura.visualStyle)}
+            analyserRef={audioAnalysisData?.analyser}
+            playing={isPlaying}
+            animate={animate && size !== "mini"}
+            staticPose={!animate || size === "mini"}
+            size="100%"
+            label={aura.auraName ? `Aura sphere of ${aura.auraName}` : "Aura sphere"}
+          />
+        ) : (
         <OrbVisual
           size="100%"
           hueShift={aura.seed ?? 0}
@@ -433,6 +457,7 @@ function AurascopeLens({
           corePulse={corePulse}
           staticCore={size === "mini" || (!animate && size !== "large")}
         />
+        )}
         </div>
       </div>
 

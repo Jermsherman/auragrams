@@ -69,6 +69,7 @@ export function StoryPreviewDialog({
             palette={track.palette}
             colors={track.colors}
             coreShape={track.coreShape}
+            visualStyle={track.visualStyle}
             platformName={
               track.provider && track.provider !== "external" && !track.hasLocalAudio
                 ? labelFor(track.provider)

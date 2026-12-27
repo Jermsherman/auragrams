@@ -30,6 +30,7 @@ import { MAX_ACCEPTED_MOODS } from "@/lib/moodGroups";
 import { useAudioAnalyser } from "@/hooks/useAudioAnalyser";
 import { cn } from "@/lib/utils";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import type { VisualStyle } from "@/lib/visualStyle";
 
 export type MoodRevealHandleState = ShapeAuraState;
 
@@ -73,6 +74,7 @@ export function MoodReveal({
   hasVocals,
   seed,
   coreShape,
+  visualStyle,
 }: {
   audio: File | null;
   audioUrl: string | null;
@@ -92,6 +94,7 @@ export function MoodReveal({
   hasVocals: boolean;
   seed: number;
   coreShape?: CoreShape | unknown;
+  visualStyle?: VisualStyle;
 }) {
   const [view, setView] = useState<View>("ready");
   const [withMood, setWithMood] = useState(true);
@@ -203,6 +206,7 @@ export function MoodReveal({
             hasVocals,
             bands,
             coreShape: normalizeCoreShape(coreShape),
+            visualStyle,
           }}
           size="small"
           mode="card"

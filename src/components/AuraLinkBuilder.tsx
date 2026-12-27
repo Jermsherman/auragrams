@@ -819,6 +819,7 @@ export function AuraLinkBuilder() {
                               auraName: featured.auraName,
                               colors: featured.colors,
                               coreShape: featured.coreShape,
+                              visualStyle: featured.visualStyle,
                             }}
                             size="mini"
                             mode="minimal"
@@ -1292,6 +1293,7 @@ export function AuraLinkBuilder() {
                                   auraName: a.auraName,
                                   colors: a.colors,
                                   coreShape: a.coreShape,
+                                  visualStyle: a.visualStyle,
                                 }}
                                 size="mini"
                                 mode="minimal"
@@ -1416,6 +1418,7 @@ export function AuraLinkBuilder() {
                                     auraName: a.auraName,
                                     colors: a.colors,
                                     coreShape: a.coreShape,
+                                    visualStyle: a.visualStyle,
                                   }}
                                   size="mini"
                                   mode="minimal"

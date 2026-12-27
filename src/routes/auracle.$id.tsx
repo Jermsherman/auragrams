@@ -217,7 +217,7 @@ function AuraclePage() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <Aurascope
-                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle, coreShape: m.coreShape }}
+                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle, coreShape: m.coreShape, visualStyle: m.visualStyle }}
                     size="mini"
                     mode="minimal"
                   />

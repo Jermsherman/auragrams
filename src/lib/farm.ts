@@ -5,6 +5,7 @@ import type { Track, Provider } from "./tracks";
 import type { PaletteKey, AuraPalette, PitchCenter, UserColorInfluence } from "./aura";
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
+import { readVisualStyle, type ArtworkBackup, type VisualStyle } from "./visualStyle";
 
 export type SourceType = "upload" | "platform_link" | "external_link" | "raw_recording";
 
@@ -63,11 +64,13 @@ export type SavedAura = {
   audioIdentity?: import("./audioSignature").AudioIdentity;
   songNote?: string;
   coreShape?: CoreShape;
+  visualStyle?: VisualStyle;
+  previousArtwork?: ArtworkBackup;
   soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number };
 };
 
 function hydrateSaved(a: SavedAura): SavedAura {
-  return { ...a, coreShape: normalizeCoreShape(a.coreShape) };
+  return { ...a, coreShape: normalizeCoreShape(a.coreShape), visualStyle: readVisualStyle(a.visualStyle) };
 }
 
 const KEY = "auragram_farm_auras";
@@ -230,6 +233,8 @@ function saveAuraFromTrackInternal(t: Track, persist: boolean, clearAudio = fals
     audioIdentity: t.audioIdentity,
     songNote: t.songNote,
     coreShape: normalizeCoreShape(t.coreShape),
+    visualStyle: readVisualStyle(t.visualStyle),
+    previousArtwork: t.previousArtwork,
     soundMeasurements: t.soundMeasurements,
   };
 

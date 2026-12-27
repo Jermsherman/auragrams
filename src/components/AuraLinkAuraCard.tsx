@@ -184,6 +184,7 @@ export function AuraLinkAuraCard({
                 auraName: aura.auraName,
                 colors: aura.colors,
                 coreShape: aura.coreShape,
+                visualStyle: aura.visualStyle,
               }}
               size={auraSize}
               mode="minimal"
@@ -275,6 +276,7 @@ export function AuraLinkAuraCard({
                 auraName: aura.auraName,
                 colors: aura.colors,
                 coreShape: aura.coreShape,
+                visualStyle: aura.visualStyle,
               }}
               size="mini"
               mode="minimal"
@@ -303,6 +305,7 @@ export function AuraLinkAuraCard({
                   auraName: aura.auraName,
                   colors: aura.colors,
                   coreShape: aura.coreShape,
+                  visualStyle: aura.visualStyle,
                 }}
                 size="mini"
                 mode="minimal"

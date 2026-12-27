@@ -17,7 +17,15 @@ import { MoodPicker } from "@/components/MoodPicker";
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { PlanetStyleControls } from "@/components/PlanetStyleControls";
 import { BandCustomizer } from "@/components/BandCustomizer";
+import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
+import {
+  defaultPlanetVisualStyle,
+  planetSettingsFromStyle,
+  usesPlanetRenderer,
+  type VisualStyle,
+} from "@/lib/visualStyle";
 import { DEFAULT_BANDS, resolveBands, type BandsConfig } from "@/lib/auraBands";
 import { generateAura, type UserColorInfluence } from "@/lib/aura";
 import { generateAuraInputFromTrack } from "@/lib/auraInputs";
@@ -53,6 +61,15 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   );
   const [vibeNote, setVibeNote] = useState(track.influenceSettings?.vibeNote ?? "");
   const [coreShape, setCoreShape] = useState<CoreShape>(normalizeCoreShape(track.coreShape));
+  const [visualStyle, setVisualStyle] = useState<VisualStyle | undefined>(track.visualStyle);
+  const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(
+    planetSettingsFromStyle(track.visualStyle),
+  );
+  const [previewNew, setPreviewNew] = useState(false);
+  const [lookId, setLookId] = useState<string | null>(null);
+  const [history, setHistory] = useState<
+    { coreShape: CoreShape; visualStyle?: VisualStyle; planetSettings: PlanetAuraSettings; previewNew: boolean }[]
+  >([]);
   const [bands, setBands] = useState<BandsConfig>(resolveBands(track.bands, DEFAULT_BANDS));
   const [hasVocals, setHasVocals] = useState(track.hasVocals !== false);
   const [identity, setIdentity] = useState<{
@@ -77,6 +94,11 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setInfluence(track.userColorInfluence ?? DEFAULT_INFLUENCE);
     setVibeNote(track.influenceSettings?.vibeNote ?? "");
     setCoreShape(normalizeCoreShape(track.coreShape));
+    setVisualStyle(track.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
+    setPreviewNew(false);
+    setLookId(null);
+    setHistory([]);
     setBands(resolveBands(track.bands, DEFAULT_BANDS));
     setHasVocals(track.hasVocals !== false);
     setSaveError(null);
@@ -113,12 +135,32 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     coreShape,
     bands,
     hasVocals,
+    visualStyle: previewNew || usesPlanetRenderer(visualStyle, coreShape)
+      ? defaultPlanetVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
+      : visualStyle,
+  };
+
+  const pushHistory = () => {
+    setHistory((prev) => [...prev, { coreShape, visualStyle, planetSettings, previewNew }]);
   };
 
   const handleCancel = () => {
     setCoreShape(cancelCoreShapeEdit(track));
+    setVisualStyle(track.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
+    setPreviewNew(false);
     setSaveError(null);
     onOpenChange(false);
+  };
+
+  const handleRevert = () => {
+    const backup = track.previousArtwork;
+    if (!backup) return;
+    pushHistory();
+    setCoreShape(normalizeCoreShape(backup.coreShape));
+    setVisualStyle(backup.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(backup.visualStyle));
+    setPreviewNew(false);
   };
 
   const handleSave = async () => {
@@ -142,6 +184,18 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         tempoBand: preview.tempoBand,
         visibilityMode: identity.mode,
         coreShape: normalizeCoreShape(coreShape),
+        visualStyle:
+          previewNew || usesPlanetRenderer(visualStyle, coreShape)
+            ? defaultPlanetVisualStyle({
+                seed: track.seed,
+                palette: preview.palette,
+                settings: planetSettings,
+              })
+            : visualStyle,
+        previousArtwork:
+          previewNew && !usesPlanetRenderer(track.visualStyle, track.coreShape)
+            ? { coreShape: normalizeCoreShape(track.coreShape), visualStyle: track.visualStyle }
+            : track.previousArtwork,
         bands,
         hasVocals,
         influenceSettings: {
@@ -229,7 +283,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         </DialogHeader>
 
         <div className="grid md:grid-cols-[1fr_220px] gap-5 mt-2">
-          <div className="space-y-5">
+          <div className="order-2 space-y-5 md:order-1">
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
                 Mood
@@ -248,7 +302,110 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               )}
             </div>
 
-            <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+            <CoreShapeSelector
+              value={coreShape}
+              keepShape={track.coreShape}
+              onChange={(next) => {
+                pushHistory();
+                setCoreShape(next);
+                if (next !== "sphere") setPreviewNew(false);
+              }}
+            />
+
+            {!usesPlanetRenderer(track.visualStyle, track.coreShape) && (
+              <div className="space-y-2" data-testid="preview-new-sphere">
+                <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Preview new sphere</h3>
+                <p className="text-xs text-muted-foreground">
+                  Compare Original and New at the same playhead. Nothing is written until you save.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    data-testid="preview-original"
+                    className={`min-h-11 rounded-full border px-3 text-xs ${!previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
+                    onClick={() => {
+                      pushHistory();
+                      setPreviewNew(false);
+                      setCoreShape(normalizeCoreShape(track.coreShape));
+                      setVisualStyle(track.visualStyle);
+                    }}
+                  >
+                    Original
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="preview-new"
+                    className={`min-h-11 rounded-full border px-3 text-xs ${previewNew ? "border-foreground/40 bg-foreground/10" : "border-border/60"}`}
+                    onClick={() => {
+                      pushHistory();
+                      setPreviewNew(true);
+                      setCoreShape("sphere");
+                      setPlanetSettings(planetSettingsFromStyle(track.visualStyle) ?? DEFAULT_PLANET_SETTINGS);
+                    }}
+                  >
+                    New
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(previewNew || usesPlanetRenderer(visualStyle, coreShape)) && (
+              <PlanetStyleControls
+                settings={planetSettings}
+                lookId={lookId}
+                showOriginal={!usesPlanetRenderer(track.visualStyle, track.coreShape)}
+                originalActive={!previewNew}
+                onOriginal={() => {
+                  pushHistory();
+                  setPreviewNew(false);
+                  setCoreShape(normalizeCoreShape(track.coreShape));
+                  setVisualStyle(track.visualStyle);
+                }}
+                onLook={(id, settings) => {
+                  pushHistory();
+                  setLookId(id);
+                  setPreviewNew(true);
+                  setCoreShape("sphere");
+                  setPlanetSettings(settings);
+                }}
+                onChange={(next) => {
+                  pushHistory();
+                  setLookId(null);
+                  setPlanetSettings(next);
+                  if (!usesPlanetRenderer(track.visualStyle, coreShape)) setPreviewNew(true);
+                }}
+              />
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="min-h-11 text-xs underline-offset-4 hover:underline"
+                  onClick={() => {
+                    const prev = history[history.length - 1];
+                    setHistory((stack) => stack.slice(0, -1));
+                    if (!prev) return;
+                    setCoreShape(prev.coreShape);
+                    setVisualStyle(prev.visualStyle);
+                    setPlanetSettings(prev.planetSettings);
+                    setPreviewNew(prev.previewNew);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              {track.previousArtwork && (
+                <button
+                  type="button"
+                  data-testid="revert-artwork"
+                  className="min-h-11 text-xs underline-offset-4 hover:underline"
+                  onClick={handleRevert}
+                >
+                  Revert
+                </button>
+              )}
+            </div>
 
             <BandCustomizer
               value={bands}
@@ -296,7 +453,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             </div>
           </div>
 
-          <aside className="md:sticky md:top-0 md:self-start space-y-3 text-center">
+          <aside className="order-1 space-y-3 text-center md:order-2 md:sticky md:top-0 md:self-start">
             <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
               Live preview
             </div>
@@ -355,7 +512,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
-            Apply
+            {saveError ? "Retry save" : "Save"}
           </button>
         </div>
       </DialogContent>

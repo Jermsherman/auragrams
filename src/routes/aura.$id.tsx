@@ -31,6 +31,7 @@ import { AuraStatusControl, AuraStatusBadge } from "@/components/AuraStatusContr
 import { isAuraStatus, type AuraStatus } from "@/lib/auraStatus";
 import { getGuestAudio, clearGuestAudio } from "@/lib/guestAudioStore";
 import { normalizeCoreShape } from "@/lib/coreShape";
+import { readVisualStyle } from "@/lib/visualStyle";
 import { persistReturnPath } from "@/lib/authReturnPath";
 import { InfluenceAuraDialog } from "@/components/InfluenceAuraDialog";
 import { parseSongTimestampSeconds, resolveSongTimestamp } from "@/lib/songTimestamp";
@@ -269,6 +270,7 @@ function AuraPage() {
           keyDetected?: boolean | null;
           coreShape?: unknown;
           soundMeasurements?: Track["soundMeasurements"];
+          previousArtwork?: Track["previousArtwork"];
         };
         const uploaded = auraHasUploadedAudio(row);
         const ownerPath = publicSafeAudioStoragePath(row, profile?.id);
@@ -298,6 +300,8 @@ function AuraPage() {
           tempoBand?: string;
           density?: string;
           coreShape?: unknown;
+          version?: unknown;
+          renderer?: unknown;
         };
         const cloudIdentity = isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined;
         const cloudNote = extra.songNote || undefined;
@@ -307,7 +311,8 @@ function AuraPage() {
           ((cloudIdentity && !t.audioIdentity) ||
             (cloudNote && cloudNote !== t.songNote) ||
             cloudShape ||
-            extra.soundMeasurements)
+            extra.soundMeasurements ||
+            readVisualStyle(visual))
         ) {
           setTrack((prev) =>
             prev
@@ -317,6 +322,8 @@ function AuraPage() {
                   songNote: cloudNote ?? prev.songNote,
                   // Keep published Core, moods, palette, and artwork if analysis re-runs.
                   coreShape: prev.coreShape ?? normalizeCoreShape(cloudShape),
+                  visualStyle: prev.visualStyle ?? readVisualStyle(visual),
+                  previousArtwork: prev.previousArtwork ?? extra.previousArtwork,
                   moods: prev.moods?.length ? prev.moods : prev.moods,
                   colors: prev.colors ?? prev.colors,
                   palette: prev.palette,
@@ -363,6 +370,8 @@ function AuraPage() {
             vibeDescription: row.vibe_description ?? undefined,
             visibilityMode: row.visibility_mode,
             coreShape: normalizeCoreShape(visual.coreShape ?? extra.coreShape),
+            visualStyle: readVisualStyle(visual),
+            previousArtwork: extra.previousArtwork,
             soundMeasurements: extra.soundMeasurements ?? undefined,
           } as Track;
           setTrack(shell);

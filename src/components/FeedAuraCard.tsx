@@ -6,6 +6,7 @@ import { Aurascope } from "./Aurascope";
 import { profileLabel, type FeedAura } from "@/lib/social";
 import type { AuraPalette } from "@/lib/aura";
 import { readCoreShape } from "@/lib/coreShape";
+import { readVisualStyle } from "@/lib/visualStyle";
 
 export function FeedAuraCard({ aura }: { aura: FeedAura }) {
   const anon = aura.visibility_mode === "anonymous";
@@ -30,6 +31,7 @@ export function FeedAuraCard({ aura }: { aura: FeedAura }) {
             moods: aura.mood_tags ?? [],
             energy: aura.energy_level ?? undefined,
             coreShape: readCoreShape(aura),
+            visualStyle: readVisualStyle(aura.visual_style),
           }}
           size="mini"
           mode="minimal"

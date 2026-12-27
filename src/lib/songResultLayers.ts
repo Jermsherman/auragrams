@@ -49,6 +49,8 @@ const ARTWORK_KEYS = [
   "userColorInfluence",
   "influenceSettings",
   "visibilityMode",
+  "visualStyle",
+  "previousArtwork",
 ] as const;
 
 function confidentKey(track: Track, reading: SongReading | null): string | null {

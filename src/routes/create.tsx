@@ -50,7 +50,10 @@ import { BandCustomizer } from "@/components/BandCustomizer";
 import { DEFAULT_BANDS, type BandsConfig } from "@/lib/auraBands";
 import { Aurascope } from "@/components/Aurascope";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { PlanetStyleControls } from "@/components/PlanetStyleControls";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
+import { defaultPlanetVisualStyle } from "@/lib/visualStyle";
 
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { RawAuraRecorder } from "@/components/RawAuraRecorder";
@@ -125,6 +128,9 @@ function CreatePage() {
   const [hasVocals, setHasVocals] = useState(true);
   const [bands, setBands] = useState<BandsConfig>(DEFAULT_BANDS);
   const [coreShape, setCoreShape] = useState<CoreShape>("sphere");
+  const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(DEFAULT_PLANET_SETTINGS);
+  const [planetLookId, setPlanetLookId] = useState<string | null>(null);
+  const [planetHistory, setPlanetHistory] = useState<PlanetAuraSettings[]>([]);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -528,6 +534,11 @@ function CreatePage() {
             audioSizeBytes: uploaded?.sizeBytes,
             audioDurationSeconds: uploaded?.durationSeconds ?? undefined,
             uploadStatus: uploaded ? ("complete" as const) : ("failed" as const),
+            coreShape: "sphere" as const,
+            visualStyle: defaultPlanetVisualStyle({
+              seed: seedFromId(id),
+              settings: planetSettings,
+            }),
             ...aura,
           };
           saveTrack(track);
@@ -599,7 +610,12 @@ function CreatePage() {
         seed: audioId.seed % 360,
         hasVocals,
         bands,
-        coreShape: normalizeCoreShape(coreShape),
+        coreShape: "sphere" as const,
+        visualStyle: defaultPlanetVisualStyle({
+          seed: audioId.seed % 360,
+          palette: aura.palette,
+          settings: planetSettings,
+        }),
         createdAt: Date.now(),
         moods: savedMoods,
         detectedKey: detectedKeyStr ?? undefined,
@@ -1057,6 +1073,10 @@ function CreatePage() {
                     hasVocals={hasVocals}
                     seed={audioId ? audioId.seed % 360 : seedFromId("create-preview")}
                     coreShape={coreShape}
+                    visualStyle={defaultPlanetVisualStyle({
+                      seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                      settings: planetSettings,
+                    })}
                   />
                 ) : (
                 <MoodPicker
@@ -1070,8 +1090,35 @@ function CreatePage() {
                 />
                 )}
 
-                <div className="pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
-                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+                <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
+                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
+                  <PlanetStyleControls
+                    settings={planetSettings}
+                    lookId={planetLookId}
+                    onLook={(id, settings) => {
+                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetLookId(id);
+                      setPlanetSettings(settings);
+                    }}
+                    onChange={(next) => {
+                      setPlanetHistory((prev) => [...prev, planetSettings]);
+                      setPlanetLookId(null);
+                      setPlanetSettings(next);
+                    }}
+                  />
+                  {planetHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-xs underline-offset-4 hover:underline"
+                      onClick={() => {
+                        const prev = planetHistory[planetHistory.length - 1];
+                        setPlanetHistory((stack) => stack.slice(0, -1));
+                        if (prev) setPlanetSettings(prev);
+                      }}
+                    >
+                      Undo look
+                    </button>
+                  )}
                 </div>
 
                 <BandCustomizer
@@ -1100,6 +1147,10 @@ function CreatePage() {
                         hasVocals,
                         bands,
                         coreShape,
+                        visualStyle: defaultPlanetVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        }),
                       }}
                       size="mini"
                       mode="card"

@@ -1,6 +1,7 @@
 import { generateAura, slugify, type PaletteKey, type SourceType, type PitchCenter, type UserColorInfluence } from "./aura";
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
+import { readVisualStyle, type ArtworkBackup, type VisualStyle } from "./visualStyle";
 
 export type Provider =
   | "spotify"
@@ -106,6 +107,10 @@ export type Track = {
 
   /** Artist-chosen core. Missing on older Auras; readers treat that as sphere. */
   coreShape?: CoreShape;
+  /** Versioned planet artwork. Missing means the legacy renderer. */
+  visualStyle?: VisualStyle;
+  /** Previous artwork kept so Revert can restore it after a sphere upgrade. */
+  previousArtwork?: ArtworkBackup;
 };
 
 export type ArtistProfile = {
@@ -227,6 +232,8 @@ function hydrate(t: Partial<Track> & { id: string; title: string; artist: string
     densityScore: t.densityScore,
     soundMeasurements: t.soundMeasurements,
     coreShape: normalizeCoreShape(t.coreShape),
+    visualStyle: readVisualStyle(t.visualStyle),
+    previousArtwork: t.previousArtwork,
   };
 }
 

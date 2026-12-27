@@ -15,9 +15,9 @@ vi.mock("@/components/Aurascope", () => ({
 }));
 vi.mock("@/assets/auragram-mark.png", () => ({ default: "mark.png" }));
 
-function Harness({ initial = "sphere" as CoreShape }) {
+function Harness({ initial = "heart" as CoreShape }) {
   const [shape, setShape] = useState<CoreShape>(initial);
-  return <CoreShapeSelector value={shape} onChange={setShape} />;
+  return <CoreShapeSelector value={shape} onChange={setShape} keepShape={initial} />;
 }
 
 describe("Core selector accessibility", () => {
@@ -29,25 +29,31 @@ describe("Core selector accessibility", () => {
 
     const sphere = screen.getByTestId("core-shape-sphere");
     const heart = screen.getByTestId("core-shape-heart");
-    const cube = screen.getByTestId("core-shape-cube");
 
     expect(screen.getByRole("radiogroup", { name: "Core shape" })).toBeTruthy();
-    expect(sphere.getAttribute("aria-checked")).toBe("true");
+    expect(heart.getAttribute("aria-checked")).toBe("true");
     expect(heart.className).toMatch(/min-h-11/);
-    expect(cube.className).toMatch(/min-h-11/);
+    expect(sphere.className).toMatch(/min-h-11/);
     expect(heart.className).toMatch(/focus-visible:ring-2/);
     expect(heart.className).toMatch(/motion-reduce:transition-none/);
+    expect(screen.queryByTestId("core-shape-cube")).toBeNull();
 
-    await user.click(heart);
-    expect(heart.getAttribute("aria-checked")).toBe("true");
-    expect(heart.querySelector("svg")).toBeTruthy();
+    await user.click(sphere);
+    expect(sphere.getAttribute("aria-checked")).toBe("true");
 
-    heart.focus();
+    sphere.focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByTestId("core-shape-cube").getAttribute("aria-checked")).toBe("true");
-    screen.getByTestId("core-shape-cube").focus();
+    expect(screen.getByTestId("core-shape-heart").getAttribute("aria-checked")).toBe("true");
+    screen.getByTestId("core-shape-heart").focus();
     await user.keyboard("{Enter}");
-    expect(screen.getByTestId("core-shape-cube").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("core-shape-heart").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("hides Heart and Cube when creating a new sphere Aura", () => {
+    render(<CoreShapeSelector value="sphere" onChange={() => {}} keepShape="sphere" />);
+    expect(screen.queryByTestId("core-shape-selector")).toBeNull();
+    expect(screen.queryByTestId("core-shape-heart")).toBeNull();
+    expect(screen.queryByTestId("core-shape-cube")).toBeNull();
   });
 });
 
@@ -65,8 +71,8 @@ describe("switching Core does not reset audio playback", () => {
     const starts = document.querySelectorAll("audio").length;
 
     render(<Harness />);
+    await user.click(screen.getByTestId("core-shape-sphere"));
     await user.click(screen.getByTestId("core-shape-heart"));
-    await user.click(screen.getByTestId("core-shape-cube"));
 
     expect(audio.currentTime).toBe(12.4);
     expect(play).not.toHaveBeenCalled();

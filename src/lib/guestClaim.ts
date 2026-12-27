@@ -198,6 +198,8 @@ export function buildGuestClaimPayload(track: Track, saved: SavedAura): GuestCla
       moodTags,
       songNote,
       coreShape,
+      visualStyle: track.visualStyle ?? saved.visualStyle,
+      previousArtwork: track.previousArtwork ?? saved.previousArtwork,
       audioIdentity: track.audioIdentity ?? saved.audioIdentity,
     },
     songNote,

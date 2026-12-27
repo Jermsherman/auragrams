@@ -448,6 +448,7 @@ export function AuraShareDialog({
                     shareUrl={confirmedShareUrl ?? null}
                     auraStatus={auraStatus ?? null}
                     coreShape={track.coreShape}
+                    visualStyle={track.visualStyle}
                   />
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { subscribeFrame } from "@/lib/rafTicker";
 import {
@@ -18,6 +18,7 @@ type Props = {
   colors: [string, string, string] | string[];
   settings?: PlanetAuraSettings;
   analyser?: AnalyserNode | null;
+  analyserRef?: RefObject<AnalyserNode | null>;
   playing?: boolean;
   animate?: boolean;
   size?: number | string;
@@ -26,6 +27,8 @@ type Props = {
   showFrameTime?: boolean;
   /** Wait until the orb is near the viewport before building its texture. */
   deferUntilVisible?: boolean;
+  /** Static images and weak-device fallback use a fixed pose. */
+  staticPose?: boolean;
 };
 
 function prefersReducedMotion() {
@@ -43,6 +46,7 @@ export function PlanetAura({
   colors,
   settings,
   analyser = null,
+  analyserRef,
   playing = false,
   animate = true,
   size = "min(78vw, 320px)",
@@ -50,6 +54,7 @@ export function PlanetAura({
   label = "Aura sphere",
   showFrameTime = false,
   deferUntilVisible = false,
+  staticPose = false,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -113,7 +118,9 @@ export function PlanetAura({
         return;
       }
 
-      const reduced = prefersReducedMotion() || !animate;
+      const reduced = prefersReducedMotion() || !animate || staticPose;
+      let poseOnly = reduced;
+      let slowFrames = 0;
       const signals = createPlanetSignals();
       const live = createLiveSignalState();
       let lastReport = 0;
@@ -156,7 +163,8 @@ export function PlanetAura({
           renderer.canvas.width = canvas.width;
           renderer.canvas.height = canvas.height;
         }
-        if (playing && analyser) readLiveSignals(analyser, live, signals, now);
+        const liveAnalyser = analyserRef?.current ?? analyser;
+        if (playing && liveAnalyser) readLiveSignals(liveAnalyser, live, signals, now);
         else {
           signals.live = false;
           signals.bass = signals.mids = signals.highs = signals.attack = 0;
@@ -198,9 +206,19 @@ export function PlanetAura({
           turnRef.current += spinVelRef.current;
           spinVelRef.current *= 0.92;
         }
+        if (poseOnly) {
+          renderer?.paintStatic(look);
+          blit();
+          return;
+        }
         paintOnce(now);
         if (renderer && renderer.avgFrameMs > 16 && renderer.diskSize > 192) {
           renderer.setDiskSize(192);
+        } else if (renderer && renderer.avgFrameMs > 28) {
+          slowFrames += 1;
+          if (slowFrames > 24) poseOnly = true;
+        } else {
+          slowFrames = 0;
         }
       });
     }, 0);
@@ -226,9 +244,11 @@ export function PlanetAura({
     look.react.highs,
     look.react.attacks,
     analyser,
+    analyserRef,
     playing,
     animate,
     showFrameTime,
+    staticPose,
   ]);
 
   const pulse = () => {
@@ -297,6 +317,7 @@ export function PlanetAura({
           role="img"
           aria-label={`${label}. Drag sideways or use arrow keys to spin. Tap, space, or enter to send a ripple.`}
           data-testid="planet-aura"
+          data-renderer="planet-v1"
           className="relative h-full w-full cursor-grab touch-pan-y select-none outline-hidden active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

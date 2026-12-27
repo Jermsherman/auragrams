@@ -222,7 +222,7 @@ function CreateAuraclePage() {
                         <Check className="h-3 w-3" />
                       </span>
                     )}
-                    <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape }} size="mini" mode="minimal" />
+                    <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape, visualStyle: a.visualStyle }} size="mini" mode="minimal" />
                     <div className="w-full min-w-0 text-center">
                       <div className="text-xs font-medium truncate">{a.trackTitle}</div>
                       <div className="text-[10px] text-muted-foreground truncate">
@@ -253,7 +253,7 @@ function CreateAuraclePage() {
                       <span className="w-6 text-center text-xs text-muted-foreground tabular-nums">
                         {i + 1}
                       </span>
-                      <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape }} size="mini" mode="minimal" />
+                      <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape, visualStyle: a.visualStyle }} size="mini" mode="minimal" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm truncate">{a.trackTitle}</div>
                         <div className="text-[11px] text-muted-foreground truncate">
