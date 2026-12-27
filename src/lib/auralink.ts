@@ -582,7 +582,17 @@ export function getFontPair(key: string | undefined): FontPair {
   return FONT_PAIRS.find((p) => p.key === key) ?? FONT_PAIRS[0];
 }
 
+/** Music-first default: featured catalog sits above secondary external links. */
 export const DEFAULT_SECTION_ORDER: AuraLinkSectionKey[] = [
+  "profile",
+  "socials",
+  "auras",
+  "streaming",
+  "custom",
+];
+
+/** Optional links-first order when an artist turns music-first off. */
+export const LINKS_FIRST_SECTION_ORDER: AuraLinkSectionKey[] = [
   "profile",
   "socials",
   "streaming",

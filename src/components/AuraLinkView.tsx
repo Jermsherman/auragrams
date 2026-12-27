@@ -15,11 +15,26 @@ import {
   buttonShapeClass,
   buttonStyleStyle,
   spacingClass,
-  DEFAULT_SECTION_ORDER,
   type AuraLinkPage,
   type AuraLinkSectionKey,
 } from "@/lib/auralink";
+import {
+  artistMonogram,
+  catalogAuraEntries,
+  featuredCatalogAura,
+  hasDistinctProfileImage,
+  resolveSectionOrder,
+} from "@/lib/auraLinkCatalog";
 import type { SavedAura } from "@/lib/farm";
+
+export type AuraLinkSocialContext = {
+  username?: string | null;
+  followers?: number;
+  following?: number;
+  isFollowing?: boolean;
+  isSelf?: boolean;
+  onFollow?: () => void;
+};
 
 type Props = {
   page: AuraLinkPage;
@@ -32,6 +47,8 @@ type Props = {
   viralFooter?: boolean;
   /** Paid plans can remove the Auragram badge and call to action. */
   hideBadge?: boolean;
+  /** Optional social handle / Follow / counts shown with the artist header. */
+  social?: AuraLinkSocialContext;
 };
 
 // Inject Google Fonts <link>s for the chosen font pair (once per pair).
@@ -47,7 +64,16 @@ function ensureFontPair(loadParam: string, key: string) {
   document.head.appendChild(link);
 }
 
-export function AuraLinkView({ page, auras, showLogo = true, className, onEvent, viralFooter = false, hideBadge = false }: Props) {
+export function AuraLinkView({
+  page,
+  auras,
+  showLogo = true,
+  className,
+  onEvent,
+  viralFooter = false,
+  hideBadge = false,
+  social,
+}: Props) {
   const [playingId, setPlayingIdRaw] = useState<string | null>(null);
   const setPlayingId = (id: string | null) => {
     setPlayingIdRaw(id);
@@ -55,7 +81,12 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
   };
   const theme = resolveTheme(page.theme, auras);
   const extras = theme.extras;
-  const featured = auras.find((a) => a.id === (page.featuredAuraId ?? page.selectedAuraIds[0]));
+  const featured = featuredCatalogAura(page, auras);
+  const [activeAuraId, setActiveAuraId] = useState<string | undefined>(featured?.id);
+
+  useEffect(() => {
+    setActiveAuraId(featured?.id);
+  }, [featured?.id, page.id]);
 
   // Load fonts
   const headingPair = getFontPair(extras.fontHeading);
@@ -102,10 +133,9 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
 
   const overlayOpacity = bg?.kind === "image" ? (bg.overlayOpacity ?? 0.45) : 0;
 
-  // Sort items by order, derive aura links from selectedAuraIds in order
-  const auraEntries = page.selectedAuraIds
-    .map((id) => auras.find((a) => a.id === id))
-    .filter(Boolean) as SavedAura[];
+  const auraEntries = catalogAuraEntries(page, auras);
+  const activeAura =
+    auraEntries.find((aura) => aura.id === activeAuraId) ?? featured ?? auraEntries[0];
 
   const streamingEntries = [...(page.streamingLinks ?? [])].sort((a, b) => a.order - b.order);
   const customEntries = [...(page.customLinks ?? [])].sort((a, b) => a.order - b.order);
@@ -125,69 +155,51 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
     ...(extra ?? {}),
   });
 
-  const sectionOrder = extras.sectionOrder?.length ? extras.sectionOrder : DEFAULT_SECTION_ORDER;
+  const sectionOrder = resolveSectionOrder(page.theme);
   const spacing = spacingClass(extras.spacing);
+  const distinctAvatar = hasDistinctProfileImage(page.profileImageUrl);
+  const monogram = artistMonogram(page.artistName || page.title);
 
   // Decoration overlays
   const decorations = extras.decorations ?? {};
+
+  const selectTrack = (id: string) => {
+    setActiveAuraId(id);
+    setPlayingIdRaw(null);
+  };
 
   // ----- Section renderers -----
   const renderSection = (key: AuraLinkSectionKey) => {
     if (key === "profile") {
       return (
-        <div key="profile" className="flex flex-col items-center">
-          <div
-            className="relative rounded-full p-1.5"
-            style={
-              featured && !page.profileImageUrl
-                ? {
-                    background:
-                      "conic-gradient(from 180deg, oklch(0.75 0.2 310 / 0.45), oklch(0.7 0.2 220 / 0.35), oklch(0.85 0.18 60 / 0.4), oklch(0.75 0.2 310 / 0.45))",
-                    boxShadow: theme.glow,
-                  }
-                : undefined
-            }
-          >
-            {page.profileImageUrl ? (
+        <div key="profile" className="flex w-full max-w-full flex-col items-center" data-testid="artist-header">
+          <div className="relative rounded-full p-1.5">
+            {distinctAvatar ? (
               <img
                 src={page.profileImageUrl}
                 alt={page.artistName || page.title}
+                data-testid="artist-avatar"
                 className="h-28 w-28 rounded-full object-cover ring-2 ring-foreground/15 shadow-2xl"
                 style={{ boxShadow: theme.glow }}
               />
-            ) : featured ? (
-              <Aurascope
-                aura={{
-                  id: featured.id,
-                  palette: featured.palette,
-                  seed: featured.seed,
-                  auraName: featured.auraName,
-                  colors: featured.colors,
-                  coreShape: featured.coreShape,
-                }}
-                size="medium"
-                mode="minimal"
-                showLabel={false}
-              />
             ) : (
-              <Aurascope
-                aura={{ palette: "euphoric", auraName: page.title }}
-                size="medium"
-                mode="minimal"
-                showLabel={false}
-              />
+              <div
+                data-testid="artist-monogram"
+                className="grid h-28 w-28 place-items-center rounded-full text-3xl font-medium ring-2 ring-foreground/15 shadow-2xl"
+                style={{
+                  background: theme.buttonBg,
+                  color: theme.accent,
+                  boxShadow: theme.glow,
+                  fontFamily: headingFont ?? "var(--font-display)",
+                }}
+                aria-hidden
+              >
+                {monogram}
+              </div>
             )}
           </div>
-          {featured && !page.profileImageUrl && (
-            <div
-              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-foreground/15 px-2.5 h-6 text-[9px] uppercase tracking-[0.28em] opacity-80"
-              style={{ color: theme.accent }}
-            >
-              <Sparkles className="h-2.5 w-2.5" /> Featured Aura
-            </div>
-          )}
           <h1
-            className="mt-6 text-3xl sm:text-4xl tracking-tight leading-tight"
+            className="mt-6 max-w-full px-1 text-3xl sm:text-4xl tracking-tight leading-tight break-words"
             style={{ color: theme.accent, fontFamily: headingFont ?? "var(--font-display)" }}
           >
             {page.title || "Untitled AuraLink"}
@@ -197,8 +209,43 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
               {page.artistName}
             </div>
           )}
+          {social?.username && (
+            <Link
+              to="/u/$username"
+              params={{ username: social.username }}
+              className="mt-1 text-xs opacity-70 hover:opacity-100"
+              data-testid="artist-handle"
+            >
+              @{social.username}
+            </Link>
+          )}
+          {(social?.followers != null || social?.following != null) && (
+            <div className="mt-2 flex flex-wrap justify-center gap-3 text-[11px] opacity-75">
+              {social.followers != null && (
+                <span>
+                  <strong className="tabular-nums">{social.followers}</strong> followers
+                </span>
+              )}
+              {social.following != null && (
+                <span>
+                  <strong className="tabular-nums">{social.following}</strong> following
+                </span>
+              )}
+            </div>
+          )}
+          {social && !social.isSelf && (
+            <button
+              type="button"
+              onClick={social.onFollow}
+              data-testid="follow-cta"
+              className="mt-3 inline-flex min-h-10 items-center rounded-full px-5 text-xs font-medium"
+              style={btnStyle()}
+            >
+              {social.isFollowing ? "Following" : "Follow"}
+            </button>
+          )}
           {page.description && (
-            <p className="mt-3 text-sm opacity-75 max-w-xs" style={{ fontFamily: bodyFont }}>
+            <p className="mt-3 max-w-xs text-sm opacity-75" style={{ fontFamily: bodyFont }}>
               {page.description}
             </p>
           )}
@@ -208,7 +255,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
 
     if (key === "socials" && showStreamingLinks && socialEntries.length > 0) {
       return (
-        <div key="socials" className="w-full flex flex-wrap justify-center gap-2">
+        <div key="socials" className="flex w-full max-w-full flex-wrap justify-center gap-2" data-testid="section-socials">
           {socialEntries.map((s) => (
             <a
               key={s.id}
@@ -233,7 +280,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
         : linkEntries.filter((l) => l.kind === "custom");
       if (!entries.length) return null;
       return (
-        <div key={key} className="w-full space-y-2.5">
+        <div key={key} className="w-full max-w-full space-y-2.5" data-testid={`section-${key}`}>
           {entries.map((l) => (
             <a
               key={l.id}
@@ -241,41 +288,58 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
               target="_blank"
               rel="noreferrer"
               onClick={() => onEvent?.("link_click")}
-              className={`group block w-full px-5 h-14 flex items-center justify-between text-sm font-medium border border-foreground/15 hover:border-foreground/35 transition-all hover:-translate-y-0.5 ${btnShape}`}
+              className={`group flex h-14 w-full max-w-full items-center justify-between px-5 text-sm font-medium border border-foreground/15 hover:border-foreground/35 transition-all hover:-translate-y-0.5 ${btnShape}`}
               style={btnStyle()}
             >
-              <span className="flex items-center gap-3 min-w-0">
-                <span className="text-[10px] uppercase tracking-[0.24em] opacity-70 shrink-0">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.24em] opacity-70">
                   {l.kind === "streaming" ? platformLabel(l.platformName) : "Link"}
                 </span>
                 <span className="truncate" style={{ fontFamily: bodyFont }}>{l.label}</span>
               </span>
-              <ExternalLink className="h-4 w-4 opacity-70 group-hover:opacity-100" />
+              <ExternalLink className="h-4 w-4 shrink-0 opacity-70 group-hover:opacity-100" />
             </a>
           ))}
         </div>
       );
     }
 
-    if (key === "auras" && showAuras && auraEntries.length > 0) {
+    if (key === "auras" && showAuras && auraEntries.length > 0 && activeAura) {
       return (
-        <div key="auras" className="w-full space-y-3">
-          <div className="text-[10px] uppercase tracking-[0.28em] opacity-70 text-left px-1">
-            <Sparkles className="inline h-3 w-3 mr-1.5 -mt-0.5" />{" "}
-            {auraEntries.length === 1 ? "Featured Aura" : "Featured Auras"}
+        <div key="auras" className="w-full max-w-full space-y-3" data-testid="section-auras">
+          <div className="px-1 text-left text-[10px] uppercase tracking-[0.28em] opacity-70">
+            <Sparkles className="mr-1.5 -mt-0.5 inline h-3 w-3" /> Featured song
           </div>
-          {auraEntries.map((a) => (
-            <AuraLinkAuraCard
-              key={a.id}
-              aura={a}
-              variant={auraEntries.length === 1 ? "hero" : "list"}
-              themeAccent={theme.accent}
-              themeButtonBg={theme.buttonBg}
-              themeGlow={theme.glow}
-              playingId={playingId}
-              onPlayingChange={setPlayingId}
-            />
-          ))}
+          <AuraLinkAuraCard
+            aura={activeAura}
+            variant="hero"
+            themeAccent={theme.accent}
+            themeButtonBg={theme.buttonBg}
+            themeGlow={theme.glow}
+            playingId={playingId}
+            onPlayingChange={setPlayingId}
+          />
+          {auraEntries.length > 1 && (
+            <div className="w-full space-y-2" data-testid="track-queue">
+              <div className="px-1 text-left text-[10px] uppercase tracking-[0.28em] opacity-70">
+                More songs
+              </div>
+              {auraEntries.map((aura) => (
+                <AuraLinkAuraCard
+                  key={aura.id}
+                  aura={aura}
+                  variant="queue"
+                  themeAccent={theme.accent}
+                  themeButtonBg={theme.buttonBg}
+                  themeGlow={theme.glow}
+                  playingId={playingId}
+                  onPlayingChange={setPlayingId}
+                  selected={aura.id === activeAura.id}
+                  onSelect={() => selectTrack(aura.id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       );
     }
@@ -285,10 +349,11 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
   return (
     <div
       className={
-        "relative min-h-full w-full flex flex-col items-center text-foreground " +
+        "relative flex min-h-full w-full max-w-full flex-col items-center overflow-x-hidden text-foreground " +
         (className ?? "")
       }
       style={containerStyle}
+      data-testid="auralink-view"
     >
       {/* Background image overlay */}
       {bg?.kind === "image" && bg.imageUrl && overlayOpacity > 0 && (
@@ -370,7 +435,7 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
       )}
 
       {showLogo && (
-        <div className="relative w-full max-w-md px-5 pt-6 z-10">
+        <div className="relative z-10 w-full max-w-md px-5 pt-6">
           <Link to="/" className="opacity-70 hover:opacity-100 transition-opacity">
             <Logo />
           </Link>
@@ -378,14 +443,14 @@ export function AuraLinkView({ page, auras, showLogo = true, className, onEvent,
       )}
 
       <div
-        className={`relative w-full max-w-md px-5 pt-6 pb-12 flex flex-col items-center text-center z-10 ${spacing}`}
+        className={`relative z-10 flex w-full max-w-md flex-col items-center px-5 pt-6 pb-12 text-center ${spacing}`}
         style={{ fontFamily: bodyFont }}
       >
         {sectionOrder.map((key) => {
           const node = renderSection(key);
           if (!node) return null;
           return (
-            <div key={key} className="w-full flex flex-col items-center">
+            <div key={key} className="flex w-full max-w-full flex-col items-center">
               {node}
             </div>
           );

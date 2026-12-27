@@ -18,6 +18,9 @@ import {
   isAuraLinkPublicEligible,
 } from "./auraLinkEligibility";
 import type { AuraStatus } from "./auraStatus";
+import { pickPrimaryPublicAuraLink } from "./auraLinkCatalog";
+import { mapAuraRowToSaved, getShareableAuras, hydratePublicAuraAudioUrls } from "./cloudAura";
+import type { SavedAura } from "./farm";
 
 type Row = {
   id: string;
@@ -126,6 +129,33 @@ export async function getAuraLinkBySlug(slug: string): Promise<AuraLinkPage | nu
     .maybeSingle();
   if (error) return null;
   return data ? rowToPage(data as Row) : null;
+}
+
+/** Newest published AuraLink for an artist profile. Public pages win over unlisted. */
+export async function getPrimaryPublicAuraLinkForUser(
+  profileId: string,
+): Promise<AuraLinkPage | null> {
+  const { data, error } = await supabase
+    .from("auralinks")
+    .select("*")
+    .eq("user_id", profileId)
+    .order("updated_at", { ascending: false });
+  if (error || !data) return null;
+  return pickPrimaryPublicAuraLink((data as Row[]).map(rowToPage));
+}
+
+/** Public/unlisted Auras for a published AuraLink. Private storage paths stay off the payload. */
+export async function loadPublicAuraLinkAuras(page: AuraLinkPage): Promise<SavedAura[]> {
+  if (!page.selectedAuraIds.length) return [];
+  const rows = await getShareableAuras(page.selectedAuraIds);
+  const auras = rows
+    .filter((row) => row.status === "public" || row.status === "unlisted")
+    .map((row) => {
+      const saved = mapAuraRowToSaved(row);
+      return { ...saved, audioStoragePath: undefined };
+    });
+  await hydratePublicAuraAudioUrls(auras);
+  return auras;
 }
 
 const RESERVED_SLUGS = new Set([
