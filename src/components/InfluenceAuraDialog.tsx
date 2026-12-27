@@ -17,6 +17,8 @@ import { MoodPicker } from "@/components/MoodPicker";
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { BandCustomizer } from "@/components/BandCustomizer";
+import { DEFAULT_BANDS, resolveBands, type BandsConfig } from "@/lib/auraBands";
 import { generateAura, type UserColorInfluence } from "@/lib/aura";
 import { generateAuraInputFromTrack } from "@/lib/auraInputs";
 import { persistableMoodTags } from "@/lib/moodGroups";
@@ -51,6 +53,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   );
   const [vibeNote, setVibeNote] = useState(track.influenceSettings?.vibeNote ?? "");
   const [coreShape, setCoreShape] = useState<CoreShape>(normalizeCoreShape(track.coreShape));
+  const [bands, setBands] = useState<BandsConfig>(resolveBands(track.bands, DEFAULT_BANDS));
+  const [hasVocals, setHasVocals] = useState(track.hasVocals !== false);
   const [identity, setIdentity] = useState<{
     mode: VisibilityMode;
     artistProfileId: string | null;
@@ -73,6 +77,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setInfluence(track.userColorInfluence ?? DEFAULT_INFLUENCE);
     setVibeNote(track.influenceSettings?.vibeNote ?? "");
     setCoreShape(normalizeCoreShape(track.coreShape));
+    setBands(resolveBands(track.bands, DEFAULT_BANDS));
+    setHasVocals(track.hasVocals !== false);
     setSaveError(null);
     setIdentity({
       mode: (track.visibilityMode as VisibilityMode) ?? "artist",
@@ -105,6 +111,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     colors: preview.colors,
     isAnonymous: identity.mode === "anonymous",
     coreShape,
+    bands,
+    hasVocals,
   };
 
   const handleCancel = () => {
@@ -134,6 +142,8 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         tempoBand: preview.tempoBand,
         visibilityMode: identity.mode,
         coreShape: normalizeCoreShape(coreShape),
+        bands,
+        hasVocals,
         influenceSettings: {
           moodTags: savedMoods,
           userColorInfluence: influence,
@@ -239,6 +249,14 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             </div>
 
             <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+
+            <BandCustomizer
+              value={bands}
+              onChange={setBands}
+              swatches={preview.colors?.swatches}
+              hasVocals={hasVocals}
+              onHasVocalsChange={setHasVocals}
+            />
 
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">

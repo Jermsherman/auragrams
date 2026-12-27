@@ -37,7 +37,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { getPersonality } from "@/lib/aura";
 import type { AudioMetrics } from "@/lib/audioBands";
-import { KEY_MIN_CONFIDENCE } from "@/lib/audioSignature";
 import type { AuraStatus } from "@/lib/auraStatus";
 import type { SongReading } from "@/lib/songContour";
 import { songMoments } from "@/lib/songMoments";
@@ -45,6 +44,12 @@ import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 import { persistReturnPath } from "@/lib/authReturnPath";
 import { persistClaimIntent } from "@/lib/guestClaim";
+import {
+  approvedPublicWords,
+  editableStyling,
+  recordingMeasurements,
+} from "@/lib/songResultLayers";
+import { clampSongTimestamp, formatSongClock } from "@/lib/songTimestamp";
 
 const NOTE_MAX = 280;
 const UNNAMED_ARTISTS = new Set(["", "unknown", "anonymous artist"]);
@@ -81,6 +86,10 @@ type Props = {
   onStory?: () => void;
   onDelete: () => void;
   onPlaybackError?: () => void;
+  onEditStyling?: () => void;
+  /** Cue playback to this second once audio metadata is ready. */
+  startAtSec?: number | null;
+  onPlaybackTime?: (seconds: number, duration: number) => void;
   statusControl?: ReactNode;
   social?: ReactNode;
   dialogs?: ReactNode;
@@ -109,6 +118,9 @@ export function UploadedAuraView({
   onStory,
   onDelete,
   onPlaybackError,
+  onEditStyling,
+  startAtSec = null,
+  onPlaybackTime,
   statusControl,
   social,
   dialogs,
@@ -119,6 +131,9 @@ export function UploadedAuraView({
   const [, force] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [durationSec, setDurationSec] = useState(0);
+  const [cuedAt, setCuedAt] = useState<number | null>(null);
+  const cuedRef = useRef(false);
 
   const p = getPersonality(track.palette);
   const identity = track.audioIdentity ?? reading?.identity ?? null;
@@ -130,22 +145,16 @@ export function UploadedAuraView({
       ? track.artist
       : "";
 
-  // Only readings we can stand behind. New Auras carry them from upload;
-  // older ones are re-read from the audio, never from stored guesses.
-  const key = track.audioIdentity
-    ? track.keyDetected &&
-      track.musicalKey &&
-      track.musicalKey !== "Unknown" &&
-      (track.keyConfidence ?? 0) >= KEY_MIN_CONFIDENCE
-      ? track.musicalKey
-      : null
-    : reading?.key && reading.key.confidence >= KEY_MIN_CONFIDENCE
-      ? reading.key.key
-      : null;
   const moments = audioUrl ? songMoments(identity) : [];
-  const facts = [identity?.bpm != null ? `${Math.round(identity.bpm)} BPM` : null, key || null].filter(
-    (x): x is string => !!x,
-  );
+  const measurements = recordingMeasurements(track, reading);
+  const styling = editableStyling(track);
+  const publicWords = approvedPublicWords(track, note);
+  const facts = [
+    measurements.tempoBpm != null ? `${measurements.tempoBpm} BPM` : null,
+    measurements.musicalKey,
+    measurements.durationLabel,
+    measurements.frequencyBalance,
+  ].filter((x): x is string => !!x);
   // The serial only ever comes from this track's own saved audio identity.
   const serial = track.audioIdentity?.serial ?? null;
   const swatches = Array.from(
@@ -159,6 +168,31 @@ export function UploadedAuraView({
     ),
   ).slice(0, 4);
   const isCreator = isOwner || isGuestCreator;
+
+  useEffect(() => {
+    cuedRef.current = false;
+    setCuedAt(null);
+  }, [track.id, startAtSec, audioUrl]);
+
+  useEffect(() => {
+    if (cuedRef.current) return;
+    if (startAtSec == null || !audioUrl) return;
+    const duration = durationSec || identity?.durationSec || track.audioDurationSeconds || 0;
+    if (!duration) return;
+    const cue = clampSongTimestamp(startAtSec, duration);
+    const apply = () => {
+      if (!deckRef.current) return false;
+      deckRef.current.seekTo(cue, false);
+      cuedRef.current = true;
+      setCuedAt(cue);
+      return true;
+    };
+    if (apply()) return;
+    const timer = window.setTimeout(() => {
+      apply();
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [startAtSec, audioUrl, durationSec, identity?.durationSec, track.audioDurationSeconds]);
 
   return (
     <div
@@ -187,6 +221,9 @@ export function UploadedAuraView({
                 <span className="aura-name min-w-0 truncate font-display text-xl sm:text-2xl">
                   {track.auraName}
                 </span>
+              </p>
+              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground" data-testid="result-core">
+                Core · {styling.coreLabel}
               </p>
               <p className="flex shrink-0 items-center gap-2.5" data-testid="aura-signature">
                 <span className="flex items-center gap-1" aria-hidden>
@@ -250,6 +287,13 @@ export function UploadedAuraView({
                   metricsRef.current = m;
                   force((n) => n + 1);
                 }}
+                onDuration={(seconds) => {
+                  setDurationSec(seconds);
+                  onPlaybackTime?.(deckRef.current?.getCurrentTime() ?? 0, seconds);
+                }}
+                onTimeUpdate={(seconds) => {
+                  onPlaybackTime?.(seconds, durationSec || deckRef.current?.getDuration() || 0);
+                }}
                 onPlaybackError={onPlaybackError}
               />
             ) : audioLoading ? (
@@ -270,6 +314,12 @@ export function UploadedAuraView({
                   {track.sourceType === "raw_recording" ? "Record again" : "Upload again"}
                 </Link>
               </div>
+            )}
+
+            {cuedAt != null && (
+              <p className="mt-3 text-center text-xs text-muted-foreground" data-testid="timestamp-cue">
+                Cued to {formatSongClock(cuedAt)}. Playback starts the full track at this moment.
+              </p>
             )}
 
             {isGuestCreator ? (
@@ -342,37 +392,145 @@ export function UploadedAuraView({
         </section>
 
         <div className="mx-auto w-full max-w-2xl space-y-8 pb-14">
-          {(note || canEditNote) && (
-            <SongNote note={note} editable={canEditNote} onSave={onSaveNote} />
-          )}
+          <section
+            aria-label="Recording measurements"
+            className="space-y-3 rounded-2xl glass px-5 py-4"
+            data-testid="recording-measurements"
+          >
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
+                Recording measurements
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Read-only facts from the audio. These are not styling choices.
+              </p>
+            </div>
+            {moments.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {moments.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => deckRef.current?.seekTo(m.atSec, true)}
+                    aria-label={`Play from ${clock(m.atSec)}, ${m.label.toLowerCase()}`}
+                    className="inline-flex h-11 items-center gap-2.5 rounded-full glass pl-3.5 pr-4 text-foreground transition-colors hover:bg-foreground/10 press-depth"
+                  >
+                    <Play className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                    <span className="font-display text-base tabular-nums">{clock(m.atSec)}</span>
+                    <span className="text-xs text-muted-foreground">{m.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-testid="song-facts">
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Tempo</dt>
+                <dd className="mt-1 tabular-nums text-foreground/90">
+                  {measurements.tempoBpm != null ? `${measurements.tempoBpm} BPM` : "Not measured"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Key / feel</dt>
+                <dd className="mt-1 text-foreground/90">{measurements.musicalKey ?? "Not measured"}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Duration</dt>
+                <dd className="mt-1 tabular-nums text-foreground/90">
+                  {measurements.durationLabel ?? "Not measured"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Frequency balance
+                </dt>
+                <dd className="mt-1 text-foreground/90">
+                  {measurements.frequencyBalance ?? "Not measured"}
+                </dd>
+              </div>
+            </dl>
+            {facts.length > 0 && (
+              <p className="text-xs text-muted-foreground">Tempo and key are estimated from the recording.</p>
+            )}
+          </section>
 
-          {(moments.length > 0 || facts.length > 0) && (
-            <section aria-label="Song details" className="space-y-3">
-              {moments.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {moments.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => deckRef.current?.seekTo(m.atSec, true)}
-                      aria-label={`Play from ${clock(m.atSec)}, ${m.label.toLowerCase()}`}
-                      className="inline-flex h-11 items-center gap-2.5 rounded-full glass pl-3.5 pr-4 text-foreground transition-colors hover:bg-foreground/10 press-depth"
-                    >
-                      <Play className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                      <span className="font-display text-base tabular-nums">{clock(m.atSec)}</span>
-                      <span className="text-xs text-muted-foreground">{m.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {facts.length > 0 && (
-                <p className="text-sm tabular-nums text-foreground/85" data-testid="song-facts">
-                  {facts.join(" · ")}
-                  <span className="ml-2 text-xs text-muted-foreground">estimated</span>
+          <section
+            aria-label="Editable styling"
+            className="space-y-3 rounded-2xl glass px-5 py-4"
+            data-testid="editable-styling"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
+                  Editable styling
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Your visual choices. Re-reading the song never overwrites them.
+                </p>
+              </div>
+              {isCreator && onEditStyling && (
+                <button
+                  type="button"
+                  onClick={onEditStyling}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full glass px-3 text-xs text-foreground"
+                  data-testid="edit-styling"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit styling
+                </button>
               )}
-            </section>
-          )}
+            </div>
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Core</dt>
+                <dd className="mt-1 text-foreground/90" data-testid="styling-core">
+                  {styling.coreLabel}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Palette / visual style
+                </dt>
+                <dd className="mt-1 text-foreground/90">{styling.paletteLabel}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  Band assignments
+                </dt>
+                <dd className="mt-1 text-foreground/90">{styling.bandAssignments.join(" · ")}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section
+            aria-label="Approved public words"
+            className="space-y-3 rounded-2xl glass px-5 py-4"
+            data-testid="approved-public-words"
+          >
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.28em] text-muted-foreground">
+                Approved public words
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Accepted moods and the artist note, separate from recording facts.
+              </p>
+            </div>
+            {publicWords.moods.length > 0 ? (
+              <div className="flex flex-wrap gap-2" data-testid="public-moods">
+                {publicWords.moods.map((mood) => (
+                  <span
+                    key={mood}
+                    className="inline-flex h-8 items-center rounded-full glass px-3 text-xs text-foreground"
+                  >
+                    {mood}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No moods published yet.</p>
+            )}
+            {(note || canEditNote) && (
+              <SongNote note={note} editable={canEditNote} onSave={onSaveNote} />
+            )}
+          </section>
 
           {track.streaming && <StreamingChips links={track.streaming} />}
 

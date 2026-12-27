@@ -63,6 +63,7 @@ export type SavedAura = {
   audioIdentity?: import("./audioSignature").AudioIdentity;
   songNote?: string;
   coreShape?: CoreShape;
+  soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number };
 };
 
 function hydrateSaved(a: SavedAura): SavedAura {
@@ -229,6 +230,7 @@ function saveAuraFromTrackInternal(t: Track, persist: boolean, clearAudio = fals
     audioIdentity: t.audioIdentity,
     songNote: t.songNote,
     coreShape: normalizeCoreShape(t.coreShape),
+    soundMeasurements: t.soundMeasurements,
   };
 
   if (persist) {

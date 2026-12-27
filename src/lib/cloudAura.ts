@@ -260,6 +260,7 @@ export async function saveAuraToCloud(opts: {
       audioIdentity: saved.audioIdentity ?? null,
       songNote: saved.songNote ?? null,
       coreShape: normalizeCoreShape(saved.coreShape),
+      soundMeasurements: saved.soundMeasurements ?? null,
     },
   };
 
@@ -433,6 +434,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     audioIdentity?: unknown;
     songNote?: string | null;
     coreShape?: unknown;
+    soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number } | null;
   };
   const anon = row.visibility_mode === "anonymous";
   return {
@@ -480,6 +482,7 @@ export function mapAuraRowToSaved(row: CloudAuraRow): import("./farm").SavedAura
     audioIdentity: isAudioIdentity(extra.audioIdentity) ? extra.audioIdentity : undefined,
     songNote: extra.songNote || undefined,
     coreShape: readCoreShape({ coreShape: visual.coreShape ?? extra.coreShape }),
+    soundMeasurements: extra.soundMeasurements ?? undefined,
   };
 }
 
