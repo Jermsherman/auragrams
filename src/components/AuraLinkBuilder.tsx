@@ -819,6 +819,7 @@ export function AuraLinkBuilder() {
                               auraName: featured.auraName,
                               colors: featured.colors,
                               coreShape: featured.coreShape,
+                              visualStyle: featured.visualStyle,
                             }}
                             size="mini"
                             mode="minimal"
@@ -1213,7 +1214,7 @@ export function AuraLinkBuilder() {
                     </p>
                     <div className="mt-4 flex justify-center gap-2">
                       <Link to="/create" className="btn-primary">
-                        Create Aura
+                        Create an Aura
                       </Link>
                       <button
                         onClick={() => setMode("streaming_links")}
@@ -1292,6 +1293,7 @@ export function AuraLinkBuilder() {
                                   auraName: a.auraName,
                                   colors: a.colors,
                                   coreShape: a.coreShape,
+                                  visualStyle: a.visualStyle,
                                 }}
                                 size="mini"
                                 mode="minimal"
@@ -1416,6 +1418,7 @@ export function AuraLinkBuilder() {
                                     auraName: a.auraName,
                                     colors: a.colors,
                                     coreShape: a.coreShape,
+                                    visualStyle: a.visualStyle,
                                   }}
                                   size="mini"
                                   mode="minimal"

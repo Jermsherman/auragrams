@@ -43,6 +43,7 @@ import { songMoments } from "@/lib/songMoments";
 import type { Track } from "@/lib/tracks";
 import { cn } from "@/lib/utils";
 import { persistReturnPath } from "@/lib/authReturnPath";
+import { lookNameFor, usesPlanetRenderer, vividPlanetPalette } from "@/lib/visualStyle";
 import { persistClaimIntent } from "@/lib/guestClaim";
 import {
   approvedPublicWords,
@@ -71,6 +72,8 @@ type Props = {
   /** A signed-out visitor looking at the Aura they just made on this device. */
   isGuestCreator: boolean;
   claiming: boolean;
+  claimFailed?: boolean;
+  onRetryClaim?: () => void;
   saved: boolean;
   /** Present once the Aura exists in the creator's account. */
   auraStatus: AuraStatus | null;
@@ -104,6 +107,8 @@ export function UploadedAuraView({
   isOwner,
   isGuestCreator,
   claiming,
+  claimFailed = false,
+  onRetryClaim,
   saved,
   auraStatus,
   note,
@@ -157,9 +162,14 @@ export function UploadedAuraView({
   ].filter((x): x is string => !!x);
   // The serial only ever comes from this track's own saved audio identity.
   const serial = track.audioIdentity?.serial ?? null;
+  const planetSwatches = usesPlanetRenderer(track.visualStyle, track.coreShape)
+    ? (track.visualStyle?.colors ?? vividPlanetPalette(track.colors, track.visualStyle?.seed ?? track.seed))
+    : null;
   const swatches = Array.from(
     new Set(
-      (track.colors?.swatches?.length
+      (planetSwatches
+        ? planetSwatches
+        : track.colors?.swatches?.length
         ? track.colors.swatches
         : track.colors
           ? [track.colors.primary, track.colors.secondary, track.colors.accent]
@@ -229,7 +239,7 @@ export function UploadedAuraView({
                 </span>
               </p>
               <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground" data-testid="result-core">
-                Core · {styling.coreLabel}
+                {lookNameFor(track.visualStyle, track.coreShape)}
               </p>
               <p className="flex shrink-0 items-center gap-2.5" data-testid="aura-signature">
                 <span className="flex items-center gap-1" aria-hidden>
@@ -241,22 +251,14 @@ export function UploadedAuraView({
                     />
                   ))}
                 </span>
-                {serial && (
-                  <span
-                    className="text-xs tabular-nums tracking-[0.12em] text-foreground/75"
-                    title="Read from the sound of this track. The same audio always gives the same one."
-                  >
-                    <span className="sr-only">Signature </span>
-                    {serial}
-                  </span>
-                )}
+                {serial && <span className="sr-only">Signature {serial}</span>}
               </p>
             </div>
           </div>
 
           <div
             className={cn(
-              "grid place-items-center py-3 [--scope:min(70vw,36svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(36vw,62svh,470px)]",
+              "grid place-items-center overflow-visible py-3 [--scope:min(74vw,42svh)] lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:py-0 lg:[--scope:min(38vw,62svh,520px)]",
               reveal ? "animate-orb-ignite" : "animate-fade-up",
             )}
           >
@@ -349,7 +351,22 @@ export function UploadedAuraView({
                   continue to artist page setup.
                 </p>
               </div>
-            ) : isOwner ? (
+            ) : null}
+
+            {claimFailed && (
+              <div className="mt-4 text-center" role="alert">
+                <p className="text-sm text-foreground">This Aura is still on this device. Saving to your account did not finish.</p>
+                <button
+                  type="button"
+                  className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full border border-border/70 px-4 text-sm"
+                  onClick={onRetryClaim}
+                >
+                  Retry save
+                </button>
+              </div>
+            )}
+
+            {isGuestCreator ? null : isOwner ? (
               <div className="mt-6">
                 <div className="flex flex-wrap gap-2">
                   {auraStatus && (
@@ -488,9 +505,9 @@ export function UploadedAuraView({
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Core</dt>
+                <dt className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Look</dt>
                 <dd className="mt-1 text-foreground/90" data-testid="styling-core">
-                  {styling.coreLabel}
+                  {lookNameFor(track.visualStyle, track.coreShape)}
                 </dd>
               </div>
               <div>

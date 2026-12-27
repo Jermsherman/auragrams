@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { subscribeFrame } from "@/lib/rafTicker";
 import {
@@ -18,6 +18,7 @@ type Props = {
   colors: [string, string, string] | string[];
   settings?: PlanetAuraSettings;
   analyser?: AnalyserNode | null;
+  analyserRef?: RefObject<AnalyserNode | null>;
   playing?: boolean;
   animate?: boolean;
   size?: number | string;
@@ -26,6 +27,8 @@ type Props = {
   showFrameTime?: boolean;
   /** Wait until the orb is near the viewport before building its texture. */
   deferUntilVisible?: boolean;
+  /** Static images and weak-device fallback use a fixed pose. */
+  staticPose?: boolean;
 };
 
 function prefersReducedMotion() {
@@ -43,6 +46,7 @@ export function PlanetAura({
   colors,
   settings,
   analyser = null,
+  analyserRef,
   playing = false,
   animate = true,
   size = "min(78vw, 320px)",
@@ -50,6 +54,7 @@ export function PlanetAura({
   label = "Aura sphere",
   showFrameTime = false,
   deferUntilVisible = false,
+  staticPose = false,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -58,12 +63,20 @@ export function PlanetAura({
   const spinVelRef = useRef(0);
   const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean; last: number } | null>(null);
   const visibleRef = useRef(!deferUntilVisible);
+  const look = normalizePlanetSettings(settings ?? DEFAULT_PLANET_SETTINGS);
+  const triple = asTriple(colors);
+  const lookRef = useRef(look);
+  const tripleRef = useRef(triple);
+  const seedRef = useRef(seed);
+  const paintStaticRef = useRef<(() => void) | null>(null);
+  lookRef.current = look;
+  tripleRef.current = triple;
+  seedRef.current = seed;
   const [ready, setReady] = useState(!deferUntilVisible);
   const [failed, setFailed] = useState(false);
   const [frameMs, setFrameMs] = useState(0);
-  const look = normalizePlanetSettings(settings ?? DEFAULT_PLANET_SETTINGS);
-  const triple = asTriple(colors);
   const dim = typeof size === "number" ? `${size}px` : size;
+  const glowTint = look.glowColor ?? triple[0];
   const fallbackStyle: CSSProperties = {
     background: `radial-gradient(circle at 32% 28%, ${triple[0]}, ${triple[1]} 46%, ${triple[2]} 78%)`,
   };
@@ -90,52 +103,67 @@ export function PlanetAura({
   useEffect(() => {
     if (!ready) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      setFailed(true);
+      return;
+    }
     let renderer: PlanetRenderer | null = null;
     let cancelled = false;
     let stop: (() => void) | null = null;
     let ro: ResizeObserver | null = null;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      setFailed(true);
+    };
+    canvas.addEventListener("contextlost", onContextLost);
     hostRef.current?.removeAttribute("data-painted");
     const fallback = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
     if (fallback) fallback.hidden = false;
 
     const timer = window.setTimeout(() => {
       if (cancelled) return;
+      const startLook = lookRef.current;
+      const startColors = startLook.colors ?? tripleRef.current;
       try {
+        if (!canvas.getContext("2d")) throw new Error("Planet canvas is unavailable");
         renderer = createPlanetRenderer({
-          seed,
-          colors: triple,
-          finish: look.surface,
+          seed: seedRef.current,
+          colors: startColors,
+          finish: startLook.surface,
           diskSize: 192,
+          canvas,
+        });
+        renderer.setLook(seedRef.current, startColors, startLook.surface, {
+          scale: startLook.textureScale,
+          contrast: startLook.contrast,
+          shift: startLook.textureShift,
         });
       } catch {
         setFailed(true);
         return;
       }
 
-      const reduced = prefersReducedMotion() || !animate;
+      const reduced = prefersReducedMotion() || !animate || staticPose;
+      let poseOnly = reduced;
+      let slowFrames = 0;
       const signals = createPlanetSignals();
       const live = createLiveSignalState();
       let lastReport = 0;
       let fitted = false;
+      let textureKey = "";
 
       const blit = () => {
-        const ctx = canvas.getContext("2d");
-        if (!ctx || !renderer) return;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(renderer.canvas, 0, 0, canvas.width, canvas.height);
         hostRef.current?.setAttribute("data-painted", "true");
-        const fallback = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
-        if (fallback) fallback.hidden = true;
+        const fallbackEl = hostRef.current?.querySelector<HTMLElement>("[data-planet-fallback]");
+        if (fallbackEl) fallbackEl.hidden = true;
       };
 
       let paintOnce = (_now: number) => {};
       const fit = () => {
         if (!renderer) return;
         const css = hostRef.current?.clientWidth || 280;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const next = Math.max(2, Math.round(css * dpr));
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const next = Math.min(640, Math.max(2, Math.round(css * dpr)));
         const resized = canvas.width !== next || canvas.height !== next;
         if (resized) {
           canvas.width = next;
@@ -149,14 +177,33 @@ export function PlanetAura({
         if (resized) paintOnce(performance.now());
       };
 
+      const syncLook = () => {
+        if (!renderer) return lookRef.current;
+        const next = lookRef.current;
+        const nextColors = next.colors ?? tripleRef.current;
+        const nextKey = `${seedRef.current}|${next.surface}|${next.textureScale}|${next.contrast}|${next.textureShift}|${nextColors.join(",")}`;
+        if (nextKey !== textureKey) {
+          textureKey = nextKey;
+          renderer.setLook(seedRef.current, nextColors, next.surface, {
+            scale: next.textureScale,
+            contrast: next.contrast,
+            shift: next.textureShift,
+          });
+        }
+        return next;
+      };
+
       paintOnce = (now: number) => {
         if (!renderer) return;
+        try {
+        const next = syncLook();
         if (!fitted) fit();
-        if (renderer.canvas.width !== canvas.width || renderer.canvas.height !== canvas.height) {
+        if (renderer.canvas !== canvas && (renderer.canvas.width !== canvas.width || renderer.canvas.height !== canvas.height)) {
           renderer.canvas.width = canvas.width;
           renderer.canvas.height = canvas.height;
         }
-        if (playing && analyser) readLiveSignals(analyser, live, signals, now);
+        const liveAnalyser = analyserRef?.current ?? analyser;
+        if (playing && liveAnalyser) readLiveSignals(liveAnalyser, live, signals, now);
         else {
           signals.live = false;
           signals.bass = signals.mids = signals.highs = signals.attack = 0;
@@ -166,10 +213,13 @@ export function PlanetAura({
           turn: turnRef.current,
           pulse: pulseRef.current,
           signals,
-          settings: look,
+          settings: next,
           reducedMotion: reduced,
         });
         blit();
+        } catch {
+          setFailed(true);
+        }
         if (showFrameTime && now - lastReport > 400) {
           lastReport = now;
           setFrameMs(renderer.avgFrameMs);
@@ -184,9 +234,17 @@ export function PlanetAura({
       if (reduced) {
         renderer.canvas.width = canvas.width;
         renderer.canvas.height = canvas.height;
-        renderer.paintStatic(look);
-        blit();
-        canvas.dataset.frameMs = renderer.lastFrameMs.toFixed(2);
+        const paintStatic = () => {
+          try {
+            renderer?.paintStatic(syncLook());
+            blit();
+            if (renderer) canvas.dataset.frameMs = renderer.lastFrameMs.toFixed(2);
+          } catch {
+            setFailed(true);
+          }
+        };
+        paintStaticRef.current = paintStatic;
+        paintStatic();
         return;
       }
 
@@ -198,9 +256,23 @@ export function PlanetAura({
           turnRef.current += spinVelRef.current;
           spinVelRef.current *= 0.92;
         }
+        if (poseOnly) {
+          try {
+            renderer?.paintStatic(syncLook());
+            blit();
+          } catch {
+            setFailed(true);
+          }
+          return;
+        }
         paintOnce(now);
         if (renderer && renderer.avgFrameMs > 16 && renderer.diskSize > 192) {
           renderer.setDiskSize(192);
+        } else if (renderer && renderer.avgFrameMs > 28) {
+          slowFrames += 1;
+          if (slowFrames > 24) poseOnly = true;
+        } else {
+          slowFrames = 0;
         }
       });
     }, 0);
@@ -210,9 +282,14 @@ export function PlanetAura({
       window.clearTimeout(timer);
       stop?.();
       ro?.disconnect();
+      canvas.removeEventListener("contextlost", onContextLost);
+      paintStaticRef.current = null;
     };
+  }, [ready, analyser, analyserRef, playing, animate, showFrameTime, staticPose]);
+
+  useEffect(() => {
+    paintStaticRef.current?.();
   }, [
-    ready,
     seed,
     triple[0],
     triple[1],
@@ -225,10 +302,22 @@ export function PlanetAura({
     look.react.mids,
     look.react.highs,
     look.react.attacks,
-    analyser,
-    playing,
-    animate,
-    showFrameTime,
+    look.react.waveform,
+    look.colors?.[0],
+    look.colors?.[1],
+    look.colors?.[2],
+    look.textureScale,
+    look.contrast,
+    look.textureShift,
+    look.ringColor,
+    look.ringTilt,
+    look.ringWidth,
+    look.ringDistance,
+    look.glowColor,
+    look.glowIntensity,
+    look.spinSpeed,
+    look.spinDirection,
+    look.planetScale,
   ]);
 
   const pulse = () => {
@@ -281,15 +370,24 @@ export function PlanetAura({
   return (
     <div
       ref={hostRef}
-      className={cn("relative grid place-items-center", className)}
+      className={cn("relative grid place-items-center overflow-visible", className)}
       style={{ width: dim, height: dim }}
     >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-[-14%] -z-10 rounded-full blur-3xl"
+        style={{
+          background: `radial-gradient(circle, color-mix(in oklab, ${glowTint} 55%, transparent), transparent 68%)`,
+        }}
+      />
       {failed ? (
         <div
           className="h-full w-full rounded-full shadow-[0_0_80px_-18px_rgba(255,180,140,0.7)]"
           style={fallbackStyle}
           role="img"
           aria-label={label}
+          data-painted="true"
+          data-testid="planet-fallback"
         />
       ) : (
         <div
@@ -297,6 +395,7 @@ export function PlanetAura({
           role="img"
           aria-label={`${label}. Drag sideways or use arrow keys to spin. Tap, space, or enter to send a ripple.`}
           data-testid="planet-aura"
+          data-renderer="planet-v1"
           className="relative h-full w-full cursor-grab touch-pan-y select-none outline-hidden active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

@@ -384,6 +384,7 @@ export function AuraLinkView({
                 auraName: backgroundAura.auraName,
                 colors: backgroundAura.colors,
                 coreShape: backgroundAura.coreShape,
+                visualStyle: backgroundAura.visualStyle,
               }}
               size="large"
               mode="minimal"

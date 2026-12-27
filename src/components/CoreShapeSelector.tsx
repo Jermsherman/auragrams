@@ -1,23 +1,29 @@
 import { useRef } from "react";
 import { Check } from "lucide-react";
-import { CORE_SHAPES, CORE_SHAPE_LABELS, normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import { CORE_SHAPE_LABELS, normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
 import { cn } from "@/lib/utils";
 
 type Props = {
   value: CoreShape | unknown;
   onChange: (shape: CoreShape) => void;
   className?: string;
+  /** Existing Heart or Cube can be kept. New Auras only offer the sphere. */
+  keepShape?: CoreShape | unknown;
 };
 
-export function CoreShapeSelector({ value, onChange, className }: Props) {
+export function CoreShapeSelector({ value, onChange, className, keepShape }: Props) {
   const selected = normalizeCoreShape(value);
+  const kept = keepShape ? normalizeCoreShape(keepShape) : "sphere";
+  const shapes = kept === "sphere" ? (["sphere"] as const) : ([kept, "sphere"] as const);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
 
+  if (shapes.length === 1) return null;
+
   const move = (from: CoreShape, dir: 1 | -1) => {
-    const i = CORE_SHAPES.indexOf(from);
-    const next = CORE_SHAPES[(i + dir + CORE_SHAPES.length) % CORE_SHAPES.length];
+    const i = Math.max(0, shapes.indexOf(from as (typeof shapes)[number]));
+    const next = shapes[(i + dir + shapes.length) % shapes.length];
     onChange(next);
-    const idx = CORE_SHAPES.indexOf(next);
+    const idx = shapes.indexOf(next as (typeof shapes)[number]);
     queueMicrotask(() => buttons.current[idx]?.focus());
   };
 
@@ -26,15 +32,15 @@ export function CoreShapeSelector({ value, onChange, className }: Props) {
       <div>
         <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Core</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Choose a shape for this Aura. Sphere is the default if you skip this.
+          Keep this shape, or switch to the sphere. Switching is saved only when you apply.
         </p>
       </div>
       <div
         role="radiogroup"
         aria-label="Core shape"
-        className="grid grid-cols-3 gap-2"
+        className="grid grid-cols-2 gap-2"
       >
-        {CORE_SHAPES.map((shape, index) => {
+        {shapes.map((shape, index) => {
           const isSelected = selected === shape;
           return (
             <button

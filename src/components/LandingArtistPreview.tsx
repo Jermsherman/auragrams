@@ -1,4 +1,5 @@
 import { PlanetAura } from "@/components/PlanetAura";
+import { AuraVisualBoundary } from "@/components/AuraVisualBoundary";
 import { PLANET_LOOKS } from "@/lib/planetAura";
 import { SHOWCASE_AURAS } from "@/lib/showcaseAuras";
 
@@ -17,15 +18,17 @@ export function LandingArtistPreview({ animate = true }: { animate?: boolean }) 
       <div className="px-5 pb-5 pt-6 text-center">
         <p className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground">Sample artist page</p>
         <div className="mt-4 grid place-items-center">
-          <PlanetAura
-            seed={featuredLook.seed}
-            colors={featuredLook.colors}
-            settings={featuredLook.settings}
-            animate={animate}
-            size={132}
-            label={featured.trackTitle}
-            deferUntilVisible
-          />
+          <AuraVisualBoundary label={featured.trackTitle}>
+            <PlanetAura
+              seed={featuredLook.seed}
+              colors={featuredLook.colors}
+              settings={featuredLook.settings}
+              animate={animate}
+              size={132}
+              label={featured.trackTitle}
+              deferUntilVisible
+            />
+          </AuraVisualBoundary>
         </div>
         <h3 className="mt-3 font-display text-xl">{featured.trackTitle}</h3>
         <p className="mt-1 text-xs text-muted-foreground">Playable song · artist note nearby</p>
@@ -40,15 +43,17 @@ export function LandingArtistPreview({ animate = true }: { animate?: boolean }) 
           ))}
         </div>
         <div className="mt-4 flex items-center gap-3 rounded-2xl glass px-3 py-2 text-left">
-          <PlanetAura
-            seed={nextLook.seed}
-            colors={nextLook.colors}
-            settings={nextLook.settings}
-            animate={animate}
-            size={56}
-            label={next.trackTitle}
-            deferUntilVisible
-          />
+          <AuraVisualBoundary label={next.trackTitle}>
+            <PlanetAura
+              seed={nextLook.seed}
+              colors={nextLook.colors}
+              settings={nextLook.settings}
+              animate={animate}
+              size={56}
+              label={next.trackTitle}
+              deferUntilVisible
+            />
+          </AuraVisualBoundary>
           <div className="min-w-0">
             <p className="truncate text-sm">{next.trackTitle}</p>
             <p className="text-[11px] text-muted-foreground">Next song on the page</p>

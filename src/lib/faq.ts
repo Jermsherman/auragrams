@@ -98,7 +98,7 @@ export const FAQ: FaqSection[] = [
     title: "Your Toolkit",
     items: [
       {
-        q: "Create Aura",
+        q: "Create an Aura",
         a: "Upload an audio file, add track details, shape the Aura with optional mood words and a core shape, tell Auragram whether the track has vocals, customize the reactive bands, and generate the Aura.",
       },
       {
@@ -235,7 +235,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "How do I create an AuraLink?",
-        a: "Go to Build AuraLink, choose the Auras you want to feature, add your streaming links, set your title and theme, then publish.",
+        a: "Go to Build an AuraLink, choose the Auras you want to feature, add your streaming links, set your title and theme, then publish.",
       },
       {
         q: "Can I make one with only streaming links?",

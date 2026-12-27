@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { StoryCanvas } from "./StoryCanvas";
 import { providerLabel as labelFor, type Track } from "@/lib/tracks";
+import { waitForArtworkReady } from "@/lib/artworkReady";
 
 export function StoryPreviewDialog({
   track,
@@ -27,6 +28,8 @@ export function StoryPreviewDialog({
     if (!ref.current) return;
     setBusy(true);
     try {
+      const ready = await waitForArtworkReady(ref.current);
+      if (!ready) throw new Error("artwork visual missing");
       // Render at 2x for crisper output
       const dataUrl = await toPng(ref.current, {
         cacheBust: true,
@@ -40,7 +43,7 @@ export function StoryPreviewDialog({
       toast.success("Story saved");
     } catch (e) {
       console.error(e);
-      toast.error("Couldn't export — try a screenshot instead");
+      toast.error("Couldn't export the artwork. The planet or orb was not ready — try again.");
     } finally {
       setBusy(false);
     }
@@ -69,6 +72,7 @@ export function StoryPreviewDialog({
             palette={track.palette}
             colors={track.colors}
             coreShape={track.coreShape}
+            visualStyle={track.visualStyle}
             platformName={
               track.provider && track.provider !== "external" && !track.hasLocalAudio
                 ? labelFor(track.provider)

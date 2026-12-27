@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { Aurascope } from "@/components/Aurascope";
 import { MoodPicker } from "@/components/MoodPicker";
 import { generateAura } from "@/lib/aura";
+import { vividPlanetAuraColors } from "@/lib/visualStyle";
 import { generateAuraInputFromCreate } from "@/lib/auraInputs";
 import type { AudioFeatures } from "@/lib/audioFeatures";
 import type { AudioIdentity } from "@/lib/audioSignature";
@@ -30,6 +31,7 @@ import { MAX_ACCEPTED_MOODS } from "@/lib/moodGroups";
 import { useAudioAnalyser } from "@/hooks/useAudioAnalyser";
 import { cn } from "@/lib/utils";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import type { VisualStyle } from "@/lib/visualStyle";
 
 export type MoodRevealHandleState = ShapeAuraState;
 
@@ -73,6 +75,9 @@ export function MoodReveal({
   hasVocals,
   seed,
   coreShape,
+  visualStyle,
+  previewExtra,
+  children,
 }: {
   audio: File | null;
   audioUrl: string | null;
@@ -92,6 +97,9 @@ export function MoodReveal({
   hasVocals: boolean;
   seed: number;
   coreShape?: CoreShape | unknown;
+  visualStyle?: VisualStyle;
+  previewExtra?: ReactNode;
+  children?: ReactNode;
 }) {
   const [view, setView] = useState<View>("ready");
   const [withMood, setWithMood] = useState(true);
@@ -180,7 +188,7 @@ export function MoodReveal({
   };
 
   return (
-    <div className="space-y-4 pb-[calc(var(--mobile-nav-clearance)+0.5rem)] md:pb-2" data-testid="mood-reveal">
+    <div className="pb-[calc(var(--mobile-nav-clearance)+0.5rem)] md:pb-2 max-lg:flex max-lg:max-h-[calc(100svh-5.5rem)] max-lg:flex-col max-lg:overflow-hidden lg:grid lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] lg:items-start lg:gap-8" data-testid="mood-reveal">
       {audioUrl && (
         <audio
           ref={audioRef}
@@ -191,22 +199,27 @@ export function MoodReveal({
         />
       )}
 
-      <div className="flex flex-col items-center gap-3">
+      <div
+        data-testid="shape-preview-pin"
+        className="z-30 mb-3 flex w-full shrink-0 flex-col items-center gap-1 overflow-hidden rounded-3xl bg-background px-2 py-1.5 shadow-[0_12px_32px_-18px_rgba(0,0,0,0.85)] lg:sticky lg:top-24 lg:mb-0 lg:gap-2 lg:py-2"
+      >
         <Aurascope
           aura={{
             id: "create-preview",
             palette: preview.palette,
             seed,
-            colors: preview.colors,
+            colors: visualStyle ? vividPlanetAuraColors(preview.colors, seed) ?? preview.colors : preview.colors,
             moods: previewMoods,
             energy: features?.energy,
             hasVocals,
             bands,
             coreShape: normalizeCoreShape(coreShape),
+            visualStyle,
           }}
-          size="small"
+          size="medium"
           mode="card"
           showLabel={false}
+          dimension="min(38vw, 156px)"
           animate={!analyzing && (playing || !reduced)}
           isPlaying={playing}
           spinnable
@@ -216,8 +229,10 @@ export function MoodReveal({
           <div className="text-xs font-medium text-muted-foreground">Aura preview</div>
           <div className="mt-1 font-display text-base text-foreground">Name unrevealed</div>
         </div>
+        {previewExtra}
       </div>
 
+      <div className="space-y-4 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain">
       {analyzing && (
         <p className="text-center text-xs text-muted-foreground" role="status">
           Listening for details…
@@ -528,6 +543,8 @@ export function MoodReveal({
           </div>
         </div>
       )}
+      {children}
+      </div>
     </div>
   );
 }

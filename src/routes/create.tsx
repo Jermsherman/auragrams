@@ -50,7 +50,11 @@ import { BandCustomizer } from "@/components/BandCustomizer";
 import { DEFAULT_BANDS, type BandsConfig } from "@/lib/auraBands";
 import { Aurascope } from "@/components/Aurascope";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { PlanetStyleControls } from "@/components/PlanetStyleControls";
+import { LookChoice } from "@/components/LookChoice";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
+import { defaultOrbVisualStyle, defaultPlanetVisualStyle, vividPlanetAuraColors, vividPlanetPalette } from "@/lib/visualStyle";
 
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { RawAuraRecorder } from "@/components/RawAuraRecorder";
@@ -73,6 +77,7 @@ import { atLimit } from "@/lib/plans";
 import { MAX_AUDIO_BYTES, formatAudioSize, uploadAuraAudio, validateAudioFile } from "@/lib/audioStorage";
 import { setPendingAura, getPendingAura } from "@/lib/pendingAura";
 import { flags } from "@/lib/featureFlags";
+import { analysisRunIsCurrent, startAnalysisRun } from "@/lib/analysisRun";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 // Link already imported above
@@ -125,6 +130,10 @@ function CreatePage() {
   const [hasVocals, setHasVocals] = useState(true);
   const [bands, setBands] = useState<BandsConfig>(DEFAULT_BANDS);
   const [coreShape, setCoreShape] = useState<CoreShape>("sphere");
+  const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(DEFAULT_PLANET_SETTINGS);
+  const [lookChoice, setLookChoice] = useState<"orb" | "planet">("planet");
+  const [planetLookId, setPlanetLookId] = useState<string | null>(null);
+  const [planetHistory, setPlanetHistory] = useState<{ settings: PlanetAuraSettings; lookId: string | null }[]>([]);
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -141,6 +150,7 @@ function CreatePage() {
   // Guards the one-shot auto mood detection per uploaded file (legacy picker only).
   const autoMoodDoneRef = useRef(false);
   const analysisRunRef = useRef(0);
+  const submitLockRef = useRef(false);
   const decodedBufferRef = useRef<AudioBuffer | null>(null);
   const autoTitleRef = useRef<string | null>(null);
   const [colorInfluence, setColorInfluence] = useState<UserColorInfluence>({
@@ -166,7 +176,7 @@ function CreatePage() {
   }, []);
 
   const resetAudioAnalysis = (opts: { keepManualMix?: boolean } = {}) => {
-    analysisRunRef.current += 1;
+    analysisRunRef.current = startAnalysisRun(analysisRunRef.current);
     autoMoodDoneRef.current = false;
     decodedBufferRef.current = null;
     setKeyDetection(null);
@@ -193,7 +203,7 @@ function CreatePage() {
   };
 
   const runAnalysis = async (f: File) => {
-    const runId = analysisRunRef.current + 1;
+    const runId = startAnalysisRun(analysisRunRef.current);
     analysisRunRef.current = runId;
     autoMoodDoneRef.current = false;
     decodedBufferRef.current = null;
@@ -208,16 +218,18 @@ function CreatePage() {
     setSaveFailed(false);
     // Decode once; every reading below shares the same samples.
     const buffer = await decodeOnce(f);
-    if (analysisRunRef.current !== runId) return;
+    if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
     decodedBufferRef.current = buffer;
     if (!buffer) {
-      reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      setAnalyzing(false);
+      setAnalysisError("We couldn't read this file. Try an MP3 or WAV export of the track.");
       return;
     }
     const mono = monoFromBuffer(buffer);
     const check = assessAudio(mono, buffer.sampleRate);
     if (!check.ok) {
-      reject(f, check.message);
+      setAnalyzing(false);
+      setAnalysisError(check.message);
       return;
     }
     // Let the "analyzing" state paint before the heavier passes.
@@ -228,15 +240,16 @@ function CreatePage() {
       setFeatures(analyzeBuffer(buffer, { tempo }));
       if (flags.enableShapeAura) {
         const windows = await sampleMoodWindowsAsync(buffer);
-        if (analysisRunRef.current !== runId) return;
+        if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
         const suggestions = suggestMoodCandidates(windows, buffer.duration);
         setMoodCandidates(suggestions);
         setShapeState((prev) => cacheCandidates(prev, suggestions));
       }
     } catch (e) {
       console.error("analysis", e);
-      if (analysisRunRef.current === runId) {
-        reject(f, "We couldn't read this file. Try an MP3 or WAV export of the track.");
+      if (analysisRunIsCurrent(analysisRunRef.current, runId)) {
+        setAnalyzing(false);
+        setAnalysisError("We couldn't finish reading this track. Try again, or choose another file.");
       }
       return;
     }
@@ -244,7 +257,7 @@ function CreatePage() {
       detectKey(f, buffer),
       detectPitchCenter(f, buffer),
     ]);
-    if (analysisRunRef.current !== runId) return;
+    if (!analysisRunIsCurrent(analysisRunRef.current, runId)) return;
     if (keyResult.status === "fulfilled" && keyResult.value) {
       setKeyDetection(keyResult.value);
       if (keyResult.value.confidence >= 0.15) toast.success(`Key detected: ${keyResult.value.key}`);
@@ -258,10 +271,20 @@ function CreatePage() {
     const err = validateAudioFile(f);
     if (err) {
       toast.error(err);
+      setRejection({ name: f.name, message: err });
+      return;
+    }
+    if (f.size <= 0) {
+      const message = "This file is empty. Choose another recording.";
+      toast.error(message);
+      setRejection({ name: f.name, message });
       return;
     }
     if (f.size > MAX_AUDIO_BYTES) {
-      toast.info("Large file detected. Auragram will compress it before upload.");
+      const message = "This file is over the 100 MB limit. Export a smaller MP3 or WAV and try again.";
+      toast.error(message);
+      setRejection({ name: f.name, message });
+      return;
     }
     setCompressionStatus(null);
     setUploadPct(null);
@@ -467,7 +490,9 @@ function CreatePage() {
         : "Generate Aura";
 
   const submit = async () => {
-    if (!ready) return;
+    if (!ready || busy || submitLockRef.current) return;
+    submitLockRef.current = true;
+    try {
     // Signed-in accounts at their saved-Aura limit see the upgrade prompt before any work starts.
     if (profile) {
       const latest = (await refreshPlan()) ?? planUsage;
@@ -528,7 +553,18 @@ function CreatePage() {
             audioSizeBytes: uploaded?.sizeBytes,
             audioDurationSeconds: uploaded?.durationSeconds ?? undefined,
             uploadStatus: uploaded ? ("complete" as const) : ("failed" as const),
+            coreShape: "sphere" as const,
+            visualStyle: lookChoice === "planet"
+              ? defaultPlanetVisualStyle({
+                  seed: seedFromId(id),
+                  settings: planetSettings,
+                })
+              : defaultOrbVisualStyle({
+                  seed: seedFromId(id),
+                  settings: planetSettings,
+                }),
             ...aura,
+            colors: vividPlanetAuraColors(aura.colors, seedFromId(id)) ?? aura.colors,
           };
           saveTrack(track);
           const saved = saveAuraFromTrack(track);
@@ -599,7 +635,18 @@ function CreatePage() {
         seed: audioId.seed % 360,
         hasVocals,
         bands,
-        coreShape: normalizeCoreShape(coreShape),
+        coreShape: "sphere" as const,
+        visualStyle: lookChoice === "planet"
+          ? defaultPlanetVisualStyle({
+              seed: audioId.seed % 360,
+              palette: aura.palette,
+              settings: planetSettings,
+            })
+          : defaultOrbVisualStyle({
+              seed: audioId.seed % 360,
+              palette: aura.palette,
+              settings: planetSettings,
+            }),
         createdAt: Date.now(),
         moods: savedMoods,
         detectedKey: detectedKeyStr ?? undefined,
@@ -608,6 +655,7 @@ function CreatePage() {
         keyConfidence: keyDetection?.confidence,
         detectedEnergy: features?.energy,
         ...aura,
+        colors: vividPlanetAuraColors(aura.colors, audioId.seed % 360) ?? aura.colors,
         // A tempo band is only kept when the tempo itself was measured.
         tempoBand: audioId.bpm != null ? aura.tempoBand : undefined,
         audioIdentity: audioId,
@@ -695,12 +743,15 @@ function CreatePage() {
       setBusy(false);
       setSaveFailed(true);
     }
+    } finally {
+      submitLockRef.current = false;
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col">
       <Nav showCta={false} />
-      <main className="flex-1 mx-auto w-full max-w-xl px-4 sm:px-8 py-8 sm:py-16 pb-[calc(var(--mobile-nav-clearance)+6.5rem)] sm:pb-20 scroll-pb-[calc(var(--mobile-nav-clearance)+1rem)]">
+      <main className="flex-1 mx-auto w-full max-w-xl px-4 sm:px-8 py-8 sm:py-16 pb-[calc(var(--mobile-nav-clearance)+6.5rem)] sm:pb-20 scroll-pb-[calc(var(--mobile-nav-clearance)+1rem)] lg:max-w-5xl">
         <div className="text-center animate-fade-up">
           <h1 className="font-display text-4xl sm:text-5xl">
             {mode === "auracle" ? (
@@ -735,7 +786,7 @@ function CreatePage() {
           </div>
         )}
 
-        <div className="mt-7 space-y-5 animate-fade-up sm:mt-9">
+        <div className="mt-7 space-y-5 sm:mt-9">
           {/* Mode toggle — only show if any alt mode is enabled */}
           {(flags.enableRawRecording || (flags.enableAuracle && !isGuest)) && (
             <div className={`glass rounded-full p-1 grid text-sm gap-0.5`} style={{ gridTemplateColumns: `repeat(${1 + (flags.enableRawRecording ? 1 : 0) + (flags.enableAuracle && !isGuest ? 1 : 0)}, minmax(0,1fr))` }}>
@@ -973,7 +1024,13 @@ function CreatePage() {
                       </div>
                     )}
                   </label>
-                  {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
+                  {audio && (
+                    <AnalysisRail
+                      analyzing={analyzing}
+                      error={analysisError}
+                      onRetry={analysisError ? () => void runAnalysis(audio) : undefined}
+                    />
+                  )}
                   <p className="text-xs text-muted-foreground text-center mt-3">
                     Larger files compress after you generate.
                   </p>
@@ -982,7 +1039,13 @@ function CreatePage() {
               ) : (
                 <StepSection number="1" title="Record your idea" description="Capture the audio that will shape this Raw Aura.">
                   <RawAuraRecorder file={audio} onReady={onRawRecorded} onClear={onRawClear} />
-                  {audio && <AnalysisRail analyzing={analyzing} error={analysisError} />}
+                  {audio && (
+                    <AnalysisRail
+                      analyzing={analyzing}
+                      error={analysisError}
+                      onRetry={analysisError ? () => void runAnalysis(audio) : undefined}
+                    />
+                  )}
                   {!audio && rejection && (
                     <p role="alert" className="text-center text-sm text-destructive">
                       {rejection.message} Record again to continue.
@@ -1030,6 +1093,7 @@ function CreatePage() {
               <StepSection
                 number="3"
                 title="Shape the Aura"
+                plain
                 description={
                   flags.enableShapeAura
                     ? "Reveal words from the sound, keep only what fits, or continue without moods."
@@ -1057,7 +1121,67 @@ function CreatePage() {
                     hasVocals={hasVocals}
                     seed={audioId ? audioId.seed % 360 : seedFromId("create-preview")}
                     coreShape={coreShape}
+                    visualStyle={lookChoice === "planet"
+                      ? defaultPlanetVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        })
+                      : defaultOrbVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        })}
+                    previewExtra={<LookChoice value={lookChoice} onChange={setLookChoice} />}
+                  >
+                <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
+                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
+                  {lookChoice === "planet" && (
+                  <PlanetStyleControls
+                    settings={planetSettings}
+                    lookId={planetLookId}
+                    songColors={vividPlanetPalette(preview.colors, audioId ? audioId.seed % 360 : 0)}
+                    onLook={(id, settings) => {
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
+                      setPlanetLookId(id);
+                      setPlanetSettings(settings);
+                    }}
+                    onChange={(next) => {
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
+                      setPlanetLookId(null);
+                      setPlanetSettings(next);
+                    }}
                   />
+                  )}
+                  {planetHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-xs underline-offset-4 hover:underline"
+                      onClick={() => {
+                        const prev = planetHistory[planetHistory.length - 1];
+                        setPlanetHistory((stack) => stack.slice(0, -1));
+                        if (!prev) return;
+                        setPlanetSettings(prev.settings);
+                        setPlanetLookId(prev.lookId);
+                      }}
+                    >
+                      Undo look
+                    </button>
+                  )}
+                </div>
+
+                {lookChoice === "orb" && (
+                <BandCustomizer
+                  value={bands}
+                  onChange={setBands}
+                  swatches={preview.colors?.swatches}
+                  hasVocals={hasVocals}
+                  onHasVocalsChange={setHasVocals}
+                />
+                )}
+
+                {flags.enableColorInfluence && (
+                  <ColorInfluence value={colorInfluence} onChange={setColorInfluence} />
+                )}
+                  </MoodReveal>
                 ) : (
                 <MoodPicker
                   value={moods}
@@ -1070,8 +1194,39 @@ function CreatePage() {
                 />
                 )}
 
-                <div className="pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
-                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+                {!flags.enableShapeAura && (
+                  <>
+                <div className="space-y-3 pb-[calc(var(--mobile-nav-clearance)+0.25rem)] md:pb-0">
+                  <CoreShapeSelector value={coreShape} onChange={setCoreShape} keepShape="sphere" />
+                  <PlanetStyleControls
+                    settings={planetSettings}
+                    lookId={planetLookId}
+                    onLook={(id, settings) => {
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
+                      setPlanetLookId(id);
+                      setPlanetSettings(settings);
+                    }}
+                    onChange={(next) => {
+                      setPlanetHistory((prev) => [...prev, { settings: planetSettings, lookId: planetLookId }]);
+                      setPlanetLookId(null);
+                      setPlanetSettings(next);
+                    }}
+                  />
+                  {planetHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-xs underline-offset-4 hover:underline"
+                      onClick={() => {
+                        const prev = planetHistory[planetHistory.length - 1];
+                        setPlanetHistory((stack) => stack.slice(0, -1));
+                        if (!prev) return;
+                        setPlanetSettings(prev.settings);
+                        setPlanetLookId(prev.lookId);
+                      }}
+                    >
+                      Undo look
+                    </button>
+                  )}
                 </div>
 
                 <BandCustomizer
@@ -1084,6 +1239,8 @@ function CreatePage() {
 
                 {flags.enableColorInfluence && (
                   <ColorInfluence value={colorInfluence} onChange={setColorInfluence} />
+                )}
+                  </>
                 )}
 
                 {!flags.enableShapeAura && (
@@ -1100,6 +1257,10 @@ function CreatePage() {
                         hasVocals,
                         bands,
                         coreShape,
+                        visualStyle: defaultPlanetVisualStyle({
+                          seed: audioId ? audioId.seed % 360 : seedFromId("create-preview"),
+                          settings: planetSettings,
+                        }),
                       }}
                       size="mini"
                       mode="card"
@@ -1258,14 +1419,16 @@ function StepSection({
   title,
   description,
   children,
+  plain = false,
 }: {
   number: string;
   title: string;
   description: string;
   children: React.ReactNode;
+  plain?: boolean;
 }) {
   return (
-    <section className="glass-card rounded-2xl p-4 sm:p-6">
+    <section className={plain ? "rounded-2xl border border-border/60 bg-background/50 p-4 sm:p-6" : "glass-card rounded-2xl p-4 sm:p-6"}>
       <div className="mb-5 flex items-start gap-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border/70 bg-background/40 text-xs font-medium text-foreground">
           {number}
@@ -1283,9 +1446,11 @@ function StepSection({
 function AnalysisRail({
   analyzing,
   error,
+  onRetry,
 }: {
   analyzing: boolean;
   error: string | null;
+  onRetry?: () => void;
 }) {
   return (
     <div className="mx-auto mt-4 max-w-md" aria-live="polite">
@@ -1299,6 +1464,15 @@ function AnalysisRail({
           <><CheckCircle2 className="h-3.5 w-3.5 text-primary" /> Track analysis complete</>
         )}
       </p>
+      {error && onRetry && (
+        <button
+          type="button"
+          className="mx-auto mt-2 flex min-h-11 items-center justify-center rounded-full border border-border/70 px-4 text-sm"
+          onClick={onRetry}
+        >
+          Retry analysis
+        </button>
+      )}
     </div>
   );
 }

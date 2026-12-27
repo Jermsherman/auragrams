@@ -1,6 +1,7 @@
 import type { AuraLinkPage } from "@/lib/auralink";
 import type { SavedAura } from "@/lib/farm";
 import { PLANET_LOOKS } from "@/lib/planetAura";
+import { defaultPlanetVisualStyle } from "@/lib/visualStyle";
 
 /** Swap in authorized recordings later by replacing `audio` with a file URL. */
 export type SampleTrackAudio =
@@ -89,6 +90,11 @@ export function sampleSavedAuras(urls: Record<string, string>): SavedAura[] {
       audioDurationSeconds: track.durationSeconds,
       hasUploadedAudio: true,
       coreShape: "sphere",
+      visualStyle: defaultPlanetVisualStyle({
+        seed: look.seed,
+        palette: "nostalgic",
+        settings: look.settings,
+      }),
       colors: {
         primary: look.colors[0],
         secondary: look.colors[1],
