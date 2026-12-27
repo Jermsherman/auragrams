@@ -21,6 +21,7 @@ import { Route as ForArtistsRouteImport } from './routes/for-artists'
 import { Route as GeneratingRouteImport } from './routes/generating'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as SampleRouteImport } from './routes/sample'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuraIdRouteImport } from './routes/aura.$id'
 import { Route as AuracleIdRouteImport } from './routes/auracle.$id'
@@ -91,6 +92,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SampleRoute = SampleRouteImport.update({
+  id: '/sample',
+  path: '/sample',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -165,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/sample': typeof SampleRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/sample': typeof SampleRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -216,6 +224,7 @@ export interface FileRoutesById {
   '/generating': typeof GeneratingRoute
   '/onboarding': typeof OnboardingRoute
   '/pricing': typeof PricingRoute
+  '/sample': typeof SampleRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aura/$id': typeof AuraIdRoute
   '/auracle/$id': typeof AuracleIdRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/generating'
     | '/onboarding'
     | '/pricing'
+    | '/sample'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/generating'
     | '/onboarding'
     | '/pricing'
+    | '/sample'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/generating'
     | '/onboarding'
     | '/pricing'
+    | '/sample'
     | '/sitemap.xml'
     | '/aura/$id'
     | '/auracle/$id'
@@ -319,6 +331,7 @@ export interface RootRouteChildren {
   GeneratingRoute: typeof GeneratingRoute
   OnboardingRoute: typeof OnboardingRoute
   PricingRoute: typeof PricingRoute
+  SampleRoute: typeof SampleRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AuraIdRoute: typeof AuraIdRoute
   AuracleIdRoute: typeof AuracleIdRoute
@@ -415,6 +428,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sample': {
+      id: '/sample'
+      path: '/sample'
+      fullPath: '/sample'
+      preLoaderRoute: typeof SampleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -522,6 +542,7 @@ const rootRouteChildren: RootRouteChildren = {
   GeneratingRoute: GeneratingRoute,
   OnboardingRoute: OnboardingRoute,
   PricingRoute: PricingRoute,
+  SampleRoute: SampleRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AuraIdRoute: AuraIdRoute,
   AuracleIdRoute: AuracleIdRoute,

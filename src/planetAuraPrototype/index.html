@@ -18,17 +18,17 @@
       button[aria-pressed="true"], button.hot { background: #f0c27a; color: #1b1020; border-color: transparent; }
       .panel { margin-top: 18px; padding: 14px; border: 1px solid #ffffff18; border-radius: 18px; background: #ffffff08; }
       .label { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #b7aec8; margin: 10px 0 6px; }
-      input[type="range"] { width: 140px; }
       input[type="file"] { max-width: 100%; }
       code { font-size: 12px; color: #f0c27a; word-break: break-all; }
+      .hint { font-size: 12px; color: #b7aec8; margin: 0 0 8px; }
     </style>
   </head>
   <body>
     <main>
       <p class="label">Offline prototype · sphere only</p>
       <h1>A planet you can listen to.</h1>
-      <p>Drag to spin, tap to pulse, or use arrow keys and space. Audio stays on this device. The built-in sample is synthesized in the browser.</p>
-      <canvas id="stage" width="520" height="520" tabindex="0" aria-label="Aura sphere. Drag sideways or use arrow keys to spin. Tap or press space to pulse."></canvas>
+      <p>Drag to spin, tap for a ripple, or use arrow keys and space. Audio stays on this device. The built-in sample is synthesized in the browser.</p>
+      <canvas id="stage" width="520" height="520" tabindex="0" aria-label="Aura sphere. Drag sideways or use arrow keys to spin. Tap or press space to send a ripple."></canvas>
       <p id="status"></p>
       <p id="perf" class="label"></p>
       <div class="row">
@@ -43,6 +43,8 @@
           <button type="button" data-look="glacier">Glacier</button>
           <button type="button" data-look="violet">Violet</button>
         </div>
+        <div class="label">Finish</div>
+        <p class="hint">Surface, ring, glow, and motion. A look sets all four.</p>
         <div class="label">Surface</div>
         <div class="group">
           <button type="button" data-layer="surface" data-value="marbled">Marbled</button>
@@ -67,13 +69,18 @@
           <button type="button" data-layer="motion" data-value="steady">Steady</button>
           <button type="button" data-layer="motion" data-value="lively">Lively</button>
         </div>
-        <div class="label">Reactions · 0 turns a layer off</div>
-        <div class="group">
-          <label>Bass <input id="react-bass" type="range" min="0" max="1" step="0.05" /></label>
-          <label>Mids <input id="react-mids" type="range" min="0" max="1" step="0.05" /></label>
-          <label>Highs <input id="react-highs" type="range" min="0" max="1" step="0.05" /></label>
-          <label>Attacks <input id="react-attacks" type="range" min="0" max="1" step="0.05" /></label>
-        </div>
+        <div class="label">Reactivity</div>
+        <p class="hint">Low end drives the halo. Midrange lights the inside. Highs bring out surface detail. Attacks send a short ripple. The ring traces the waveform.</p>
+        <div class="label">Waveform · ring</div>
+        <div class="group" data-react="waveform"></div>
+        <div class="label">Bass · halo</div>
+        <div class="group" data-react="bass"></div>
+        <div class="label">Midrange · inner light</div>
+        <div class="group" data-react="mids"></div>
+        <div class="label">Highs · surface detail</div>
+        <div class="group" data-react="highs"></div>
+        <div class="label">Attacks · ripple</div>
+        <div class="group" data-react="attacks"></div>
         <div class="label">Layer settings</div>
         <code id="json"></code>
       </div>

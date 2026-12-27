@@ -9,4 +9,6 @@ export const flags = {
   enableColorInfluence: false,
   /** Shape an Aura: empty selection, evidence-based reveal, Keep/Lead mix. */
   enableShapeAura: true,
+  /** Homepage link and /sample stay off until authorized demo tracks exist. */
+  enableSampleArtistPage: false,
 } as const;

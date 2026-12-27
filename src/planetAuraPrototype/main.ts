@@ -49,10 +49,12 @@ function syncButtons() {
     const value = btn.dataset.value;
     btn.setAttribute("aria-pressed", String(settings[layer] === value));
   });
-  (document.getElementById("react-bass") as HTMLInputElement).value = String(settings.react.bass);
-  (document.getElementById("react-mids") as HTMLInputElement).value = String(settings.react.mids);
-  (document.getElementById("react-highs") as HTMLInputElement).value = String(settings.react.highs);
-  (document.getElementById("react-attacks") as HTMLInputElement).value = String(settings.react.attacks);
+  document.querySelectorAll<HTMLElement>("[data-react]").forEach((group) => {
+    const key = group.dataset.react as keyof PlanetAuraSettings["react"];
+    group.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(Number(btn.dataset.value) === settings.react[key]));
+    });
+  });
   document.getElementById("json")!.textContent = serializePlanetSettings(settings);
 }
 
@@ -153,16 +155,29 @@ function bind() {
       syncButtons();
     });
   });
-  for (const key of ["bass", "mids", "highs", "attacks"] as const) {
-    const input = document.getElementById(`react-${key}`) as HTMLInputElement;
-    input.addEventListener("input", () => {
-      settings = normalizePlanetSettings({
-        ...settings,
-        react: { ...settings.react, [key]: Number(input.value) },
+  const steps = [
+    { label: "Off", value: 0 },
+    { label: "Subtle", value: 0.35 },
+    { label: "Normal", value: 0.7 },
+    { label: "Bold", value: 1 },
+  ];
+  document.querySelectorAll<HTMLElement>("[data-react]").forEach((group) => {
+    const key = group.dataset.react as keyof PlanetAuraSettings["react"];
+    for (const step of steps) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.value = String(step.value);
+      btn.textContent = step.label;
+      btn.addEventListener("click", () => {
+        settings = normalizePlanetSettings({
+          ...settings,
+          react: { ...settings.react, [key]: step.value },
+        });
+        syncButtons();
       });
-      syncButtons();
-    });
-  }
+      group.appendChild(btn);
+    }
+  });
   document.getElementById("play")!.addEventListener("click", () => void playSample());
   document.getElementById("stop")!.addEventListener("click", stopAudio);
   fileInput.addEventListener("change", () => {

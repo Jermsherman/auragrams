@@ -49,6 +49,9 @@ type Props = {
   hideBadge?: boolean;
   /** Optional social handle / Follow / counts shown with the artist header. */
   social?: AuraLinkSocialContext;
+  /** Sample pages keep songs on the page instead of opening /aura/$id. */
+  songLinks?: boolean;
+  localAudio?: boolean;
 };
 
 // Inject Google Fonts <link>s for the chosen font pair (once per pair).
@@ -73,6 +76,8 @@ export function AuraLinkView({
   viralFooter = false,
   hideBadge = false,
   social,
+  songLinks = true,
+  localAudio = false,
 }: Props) {
   const [playingId, setPlayingIdRaw] = useState<string | null>(null);
   const setPlayingId = (id: string | null) => {
@@ -318,6 +323,8 @@ export function AuraLinkView({
             themeGlow={theme.glow}
             playingId={playingId}
             onPlayingChange={setPlayingId}
+            songLinks={songLinks}
+            localAudio={localAudio}
           />
           {auraEntries.length > 1 && (
             <div className="w-full space-y-2" data-testid="track-queue">
@@ -336,6 +343,8 @@ export function AuraLinkView({
                   onPlayingChange={setPlayingId}
                   selected={aura.id === activeAura.id}
                   onSelect={() => selectTrack(aura.id)}
+                  songLinks={songLinks}
+                  localAudio={localAudio}
                 />
               ))}
             </div>

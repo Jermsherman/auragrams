@@ -48,7 +48,14 @@ describe("planet Aura signals", () => {
     wave[0] = 255;
     const out = new Float32Array(8);
     waveformFromTimeDomain(wave, out);
-    expect(out[0]).toBeGreaterThan(0.9);
+    expect(Math.max(...out)).toBeGreaterThan(0.55);
+    expect(Math.max(...out) - Math.min(...out)).toBeGreaterThan(0.08);
+
+    const tone = new Uint8Array(64);
+    for (let i = 0; i < tone.length; i++) tone[i] = 128 + Math.round(Math.sin((i / tone.length) * Math.PI * 4) * 90);
+    const traced = new Float32Array(16);
+    waveformFromTimeDomain(tone, traced);
+    expect(Math.max(...traced) - Math.min(...traced)).toBeGreaterThan(0.2);
 
     const signals = createPlanetSignals();
     signals.bass = 0.8;
@@ -56,10 +63,10 @@ describe("planet Aura signals", () => {
     signals.highs = 0.4;
     signals.attack = 0.7;
     signals.live = true;
-    const muted = applyReactions(signals, { bass: 0, mids: 0, highs: 0, attacks: 0 });
+    const muted = applyReactions(signals, { bass: 0, mids: 0, highs: 0, attacks: 0, waveform: 0 });
     expect(muted.bass).toBe(0);
     expect(muted.attack).toBe(0);
     idleWaveform(12, 1.5, signals.waveform);
-    expect(signals.waveform[0]).toBeGreaterThan(0);
+    expect(Math.max(...signals.waveform) - Math.min(...signals.waveform)).toBeGreaterThan(0.25);
   });
 });

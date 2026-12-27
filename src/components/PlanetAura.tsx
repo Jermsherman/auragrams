@@ -37,7 +37,7 @@ function asTriple(colors: [string, string, string] | string[]): [string, string,
   return [colors[0] || "#ffc37c", colors[1] || "#fb507d", colors[2] || "#7436b9"];
 }
 
-/** Sphere-only Aura. Drag sideways to spin, tap to pulse, arrows and space for keyboard. */
+/** Sphere-only Aura. Drag sideways to spin, tap to ripple, arrows and space for keyboard. */
 export function PlanetAura({
   seed,
   colors,
@@ -55,7 +55,8 @@ export function PlanetAura({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const turnRef = useRef(0.08);
   const pulseRef = useRef(0);
-  const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const spinVelRef = useRef(0);
+  const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean; last: number } | null>(null);
   const visibleRef = useRef(!deferUntilVisible);
   const [ready, setReady] = useState(!deferUntilVisible);
   const [failed, setFailed] = useState(false);
@@ -193,6 +194,10 @@ export function PlanetAura({
       stop = subscribeFrame((now) => {
         if (!visibleRef.current || document.hidden) return;
         if (pulseRef.current > 0) pulseRef.current = Math.max(0, pulseRef.current - 0.08);
+        if (!dragRef.current && Math.abs(spinVelRef.current) > 0.0004) {
+          turnRef.current += spinVelRef.current;
+          spinVelRef.current *= 0.92;
+        }
         paintOnce(now);
         if (renderer && renderer.avgFrameMs > 16 && renderer.diskSize > 192) {
           renderer.setDiskSize(192);
@@ -232,7 +237,8 @@ export function PlanetAura({
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    spinVelRef.current = 0;
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, last: e.clientX };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -248,6 +254,7 @@ export function PlanetAura({
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) d.moved = true;
     if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) return;
     turnRef.current += dx * 0.0045;
+    spinVelRef.current = dx * 0.0045;
     d.x = e.clientX;
     d.y = e.clientY;
   };
@@ -288,7 +295,7 @@ export function PlanetAura({
         <div
           tabIndex={0}
           role="img"
-          aria-label={`${label}. Drag sideways or use arrow keys to spin. Tap, space, or enter to pulse.`}
+          aria-label={`${label}. Drag sideways or use arrow keys to spin. Tap, space, or enter to send a ripple.`}
           data-testid="planet-aura"
           className="relative h-full w-full cursor-grab touch-pan-y select-none outline-hidden active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring"
           onPointerDown={onPointerDown}

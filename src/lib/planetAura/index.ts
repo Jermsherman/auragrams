@@ -1,6 +1,7 @@
 export {
   DEFAULT_PLANET_SETTINGS,
   DEFAULT_REACTIONS,
+  REACTION_STEPS,
   GLOW_STYLES,
   MOTION_LEVELS,
   PLANET_LOOKS,
@@ -26,6 +27,7 @@ export {
   createPlanetSignals,
   idleWaveform,
   readLiveSignals,
+  smoothWaveform,
   waveformFromTimeDomain,
   type PlanetSignals,
 } from "./signal";

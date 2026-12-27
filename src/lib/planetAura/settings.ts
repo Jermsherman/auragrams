@@ -15,6 +15,7 @@ export type PlanetReactions = {
   mids: number;
   highs: number;
   attacks: number;
+  waveform: number;
 };
 
 export type PlanetAuraSettings = {
@@ -30,7 +31,15 @@ export const DEFAULT_REACTIONS: PlanetReactions = {
   mids: 1,
   highs: 1,
   attacks: 1,
+  waveform: 1,
 };
+
+export const REACTION_STEPS = [
+  { id: "off", label: "Off", value: 0 },
+  { id: "subtle", label: "Subtle", value: 0.35 },
+  { id: "normal", label: "Normal", value: 0.7 },
+  { id: "bold", label: "Bold", value: 1 },
+] as const;
 
 export const DEFAULT_PLANET_SETTINGS: PlanetAuraSettings = {
   surface: "marbled",
@@ -91,6 +100,7 @@ export function normalizePlanetSettings(input: unknown): PlanetAuraSettings {
       mids: clamp01(typeof react.mids === "number" ? react.mids : 1),
       highs: clamp01(typeof react.highs === "number" ? react.highs : 1),
       attacks: clamp01(typeof react.attacks === "number" ? react.attacks : 1),
+      waveform: clamp01(typeof react.waveform === "number" ? react.waveform : 1),
     },
   };
 }

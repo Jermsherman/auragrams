@@ -20,7 +20,7 @@ describe("signed-out landing copy", () => {
   it("explains the product and offers one create action plus sign-in", () => {
     expect(`${LANDING_HEADLINE} ${LANDING_HEADLINE_ACCENT}`.toLowerCase()).toContain("aura");
     expect(LANDING_HEADLINE_ACCENT.toLowerCase()).toContain("living aura");
-    expect(LANDING_SUBHEAD.toLowerCase()).toContain("upload");
+    expect(LANDING_SUBHEAD).toBe("Music-driven visuals. A playable artist page. One link to share.");
     expect(LANDING_SUBHEAD.toLowerCase()).not.toContain("rights");
     expect(LANDING_RIGHTS_NOTE.toLowerCase()).toContain("rights");
     expect(LANDING_PRIMARY_CTA).toBe("Upload a song");
@@ -54,6 +54,8 @@ describe("signed-out landing copy", () => {
     expect(home).not.toMatch(/\bHeart\b/);
     expect(home).not.toMatch(/\bCube\b/);
     expect(home).not.toMatch(/Choose a core shape/);
+    expect(home).not.toMatch(/Play a sample/);
+    expect(home).toMatch(/LandingUpload/);
     expect(preview).not.toMatch(/coreShape: "heart"/);
     expect(preview).not.toMatch(/coreShape: "cube"/);
   });
