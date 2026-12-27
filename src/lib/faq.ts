@@ -99,7 +99,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: "Create Aura",
-        a: "Upload an audio file, choose moods, influence the colors, tell Auragram whether the track has vocals, customize the reactive bands, and generate the Aura.",
+        a: "Upload an audio file, shape the Aura with optional mood words, tell Auragram whether the track has vocals, customize the reactive bands, and generate the Aura.",
       },
       {
         q: "My Auras",
@@ -153,7 +153,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "What does Detect Mood do?",
-        a: "It suggests moods from the analyzed audio features. It runs automatically after analysis, and you can accept, change, or replace the suggestions.",
+        a: "On the Shape an Aura step, Reveal moods offers up to three words tied to audible cues in the track. Nothing is chosen until you Keep a word or pick your own. You can also continue without moods. If that experience is turned off, the earlier Detect Mood picker suggests moods from analyzed audio features.",
       },
       {
         q: "How many moods can I choose?",

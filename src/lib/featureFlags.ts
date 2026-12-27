@@ -7,4 +7,6 @@ export const flags = {
   enableInfluence: false,
   enableEditPalette: false,
   enableColorInfluence: false,
+  /** Shape an Aura: empty selection, evidence-based reveal, Keep/Lead mix. */
+  enableShapeAura: true,
 } as const;

@@ -3,6 +3,7 @@
 
 import type { Track, Provider } from "./tracks";
 import type { PaletteKey, AuraPalette, PitchCenter, UserColorInfluence } from "./aura";
+import { persistableMoodTags } from "./moodGroups";
 
 export type SourceType = "upload" | "platform_link" | "external_link" | "raw_recording";
 
@@ -112,7 +113,7 @@ export function saveAuraFromTrack(t: Track): SavedAura {
     platformUrl: t.streamUrl,
     embedUrl: t.embedUrl,
     provider: t.provider,
-    moodTags: t.moods ?? [],
+    moodTags: persistableMoodTags(t.moods),
     auraName: t.auraName,
     auraDescription: t.description,
     energyLevel: t.energy,

@@ -1,11 +1,227 @@
-// Mood suggestion — weighted, seeded picker over the full MOODS pool.
-// Goal: avoid "same 4 every track". Each mood gets a score from audio features,
-// key/mode, and source bias. A deterministic seed jitter then picks from the
-// top-scoring band, balanced across axes (energy, brightness, key/mode, density).
+// Mood suggestion.
+// Legacy path: weighted, seeded picker over the full MOODS pool (feature-flag fallback).
+// Shape an Aura path: evidence-based candidates from multi-window sound cues.
 
 import { MOODS } from "./aura";
-import type { AudioFeatures } from "./audioFeatures";
+import type { AudioFeatures, MoodWindowSample } from "./audioFeatures";
+import { sampleMoodWindowsFromMono } from "./audioFeatures";
 import type { KeyDetection } from "./keyDetect";
+
+export const SHAPE_DETECTOR_VERSION = "shape-aura-v1";
+
+export type MoodReasonCode =
+  | "warm.low_mids_soft_highs"
+  | "dark.bass_muted_highs"
+  | "gentle.few_attacks_smooth"
+  | "hypnotic.stable_pulse"
+  | "restless.uneven_onsets"
+  | "electric.bright_crisp_attacks";
+
+export type MoodCandidate = {
+  moodId: string;
+  reasonCode: MoodReasonCode;
+  startSec: number;
+  endSec: number;
+  support: number;
+  detectorVersion: string;
+};
+
+export const PILOT_MOOD_IDS = ["Warm", "Dark", "Gentle", "Hypnotic", "Restless", "Electric"] as const;
+export type PilotMoodId = (typeof PILOT_MOOD_IDS)[number];
+
+export const PILOT_REASONS: Record<PilotMoodId, { code: MoodReasonCode; text: string }> = {
+  Warm: { code: "warm.low_mids_soft_highs", text: "Low mids come forward and the highs soften." },
+  Dark: { code: "dark.bass_muted_highs", text: "The low end fills this section. The top stays muted." },
+  Gentle: { code: "gentle.few_attacks_smooth", text: "The sound rises softly, with few sharp hits." },
+  Hypnotic: { code: "hypnotic.stable_pulse", text: "The same pulse keeps coming back." },
+  Restless: { code: "restless.uneven_onsets", text: "Quick hits bunch together and pull apart." },
+  Electric: { code: "electric.bright_crisp_attacks", text: "Bright, sharp hits cut through here." },
+};
+
+export function reasonTextFor(code: string, moodId?: string): string {
+  if (moodId && moodId in PILOT_REASONS) return PILOT_REASONS[moodId as PilotMoodId].text;
+  for (const entry of Object.values(PILOT_REASONS)) {
+    if (entry.code === code) return entry.text;
+  }
+  return "This part of the sound stands out.";
+}
+
+type CueVote = { moodId: PilotMoodId; strength: number };
+
+function voteWarm(w: MoodWindowSample, strict: boolean): number {
+  const lowMids = w.lowMid >= (strict ? 0.34 : 0.28) && w.lowMid > w.bass * 0.72;
+  const softHighs = w.treble <= (strict ? 0.2 : 0.26) && w.high <= (strict ? 0.14 : 0.18);
+  if (!lowMids || !softHighs) return 0;
+  return w.lowMid * (1 - w.treble);
+}
+
+function voteDark(w: MoodWindowSample, strict: boolean): number {
+  const bassHeavy = w.bass > w.mid && w.bass >= (strict ? 0.42 : 0.36);
+  const mutedTop = w.treble <= (strict ? 0.16 : 0.22) && w.high <= (strict ? 0.12 : 0.16);
+  if (!bassHeavy || !mutedTop) return 0;
+  return w.bass * (1 - w.treble);
+}
+
+function voteGentle(w: MoodWindowSample, strict: boolean): number {
+  const fewHits = w.attackRate <= (strict ? 0.55 : 0.85) && w.peakAttack <= (strict ? 0.28 : 0.38);
+  const smooth = w.envelopeVariation <= (strict ? 0.42 : 0.55) && w.rms >= 0.008;
+  if (!fewHits || !smooth) return 0;
+  return (1 - Math.min(1, w.attackRate)) * (1 - Math.min(1, w.envelopeVariation));
+}
+
+function voteHypnotic(w: MoodWindowSample, strict: boolean): number {
+  const cycles = w.attackCount >= (strict ? 5 : 4);
+  const stable = w.attackSpacingCv <= (strict ? 0.18 : 0.26) && w.attackSpacingMean >= 0.12 && w.attackSpacingMean <= 1.6;
+  const repeated = w.attackRate >= 0.7 && w.attackRate <= 6;
+  if (!cycles || !stable || !repeated) return 0;
+  return (1 - w.attackSpacingCv) * Math.min(1, w.attackCount / 8);
+}
+
+function voteRestless(w: MoodWindowSample, strict: boolean): number {
+  const frequent = w.attackRate >= (strict ? 2.4 : 1.8) && w.attackCount >= 6;
+  const uneven = w.attackSpacingCv >= (strict ? 0.38 : 0.3);
+  const sustained = w.rms >= 0.01 && w.envelopeVariation >= 0.18;
+  if (!frequent || !uneven || !sustained) return 0;
+  return Math.min(1, w.attackRate / 6) * Math.min(1, w.attackSpacingCv);
+}
+
+function voteElectric(w: MoodWindowSample, strict: boolean): number {
+  const bright = w.treble >= (strict ? 0.3 : 0.24) || w.high >= (strict ? 0.18 : 0.14);
+  const crisp = w.attackRate >= (strict ? 2.0 : 1.5) && w.peakAttack >= (strict ? 0.22 : 0.16);
+  if (!bright || !crisp) return 0;
+  return Math.min(1, w.treble + w.high) * Math.min(1, w.attackRate / 5);
+}
+
+const VOTERS: Record<PilotMoodId, (w: MoodWindowSample, strict: boolean) => number> = {
+  Warm: voteWarm,
+  Dark: voteDark,
+  Gentle: voteGentle,
+  Hypnotic: voteHypnotic,
+  Restless: voteRestless,
+  Electric: voteElectric,
+};
+
+function votesForWindow(w: MoodWindowSample, strict: boolean): CueVote[] {
+  const votes: CueVote[] = [];
+  for (const moodId of PILOT_MOOD_IDS) {
+    const strength = VOTERS[moodId](w, strict);
+    if (strength > 0) votes.push({ moodId, strength });
+  }
+  return votes;
+}
+
+function overlapRatio(a: MoodWindowSample, b: { startSec: number; endSec: number }): number {
+  const start = Math.max(a.startSec, b.startSec);
+  const end = Math.min(a.endSec, b.endSec);
+  const inter = Math.max(0, end - start);
+  const span = Math.max(0.001, Math.min(a.endSec - a.startSec, b.endSec - b.startSec));
+  return inter / span;
+}
+
+function clampPassage(startSec: number, endSec: number, durationSec: number): { startSec: number; endSec: number } {
+  const dur = Math.max(0, durationSec);
+  let start = Math.max(0, Math.min(startSec, dur));
+  let end = Math.max(start, Math.min(endSec, dur));
+  if (end - start > 6) end = start + 6;
+  if (end > dur) {
+    end = dur;
+    start = Math.max(0, end - Math.min(6, dur));
+  }
+  return { startSec: start, endSec: end };
+}
+
+/**
+ * Evidence-based suggestions. Filename, artist, recording mode, pitch, key,
+ * and tempo are ignored. Returns 0–3 candidates; never fills a quota.
+ */
+export function suggestMoodCandidates(windows: MoodWindowSample[], durationSec: number): MoodCandidate[] {
+  const active = windows.filter((w) => !w.silent);
+  if (active.length === 0) return [];
+
+  const single = active.length === 1;
+  const strict = single;
+
+  type Acc = {
+    moodId: PilotMoodId;
+    votes: number;
+    best: MoodWindowSample;
+    bestStrength: number;
+    windows: MoodWindowSample[];
+  };
+  const acc = new Map<PilotMoodId, Acc>();
+
+  for (const w of active) {
+    for (const vote of votesForWindow(w, strict)) {
+      const cur = acc.get(vote.moodId);
+      if (!cur) {
+        acc.set(vote.moodId, {
+          moodId: vote.moodId,
+          votes: 1,
+          best: w,
+          bestStrength: vote.strength,
+          windows: [w],
+        });
+      } else {
+        cur.votes += 1;
+        cur.windows.push(w);
+        if (vote.strength > cur.bestStrength) {
+          cur.best = w;
+          cur.bestStrength = vote.strength;
+        }
+      }
+    }
+  }
+
+  const ranked = [...acc.values()]
+    .map((row) => ({
+      ...row,
+      support: row.votes / active.length,
+    }))
+    .filter((row) => {
+      if (single) return row.votes >= 1 && row.bestStrength >= 0.12;
+      return row.votes >= 2 && row.support >= 0.25;
+    })
+    .sort((a, b) => {
+      if (b.support !== a.support) return b.support - a.support;
+      if (b.bestStrength !== a.bestStrength) return b.bestStrength - a.bestStrength;
+      return a.moodId.localeCompare(b.moodId);
+    });
+
+  const picked: typeof ranked = [];
+  for (const row of ranked) {
+    if (picked.length >= (single ? 1 : 3)) break;
+    const duplicate = picked.find((p) => overlapRatio(row.best, p.best) >= 0.5);
+    if (duplicate) {
+      const elsewhere = row.windows.some((w) => overlapRatio(w, duplicate.best) < 0.5);
+      if (!elsewhere) continue;
+    }
+    picked.push(row);
+  }
+
+  return picked.map((row) => {
+    const passage = clampPassage(row.best.startSec, row.best.endSec, durationSec);
+    return {
+      moodId: row.moodId,
+      reasonCode: PILOT_REASONS[row.moodId].code,
+      startSec: passage.startSec,
+      endSec: passage.endSec,
+      support: row.support,
+      detectorVersion: SHAPE_DETECTOR_VERSION,
+    };
+  });
+}
+
+export function suggestMoodCandidatesFromMono(mono: Float32Array, sampleRate: number): MoodCandidate[] {
+  const windows = sampleMoodWindowsFromMono(mono, sampleRate);
+  return suggestMoodCandidates(windows, mono.length / sampleRate);
+}
+
+/** Cache helper: same windows always yield the same candidates. */
+export function candidatesCacheKey(windows: MoodWindowSample[]): string {
+  return windows
+    .map((w) => `${w.startSec.toFixed(3)}:${w.bass.toFixed(3)}:${w.attackCount}`)
+    .join("|");
+}
 
 type Axis = "energy" | "brightness" | "mode" | "density" | "texture";
 

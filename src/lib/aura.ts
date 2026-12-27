@@ -5,7 +5,8 @@ import { KEY_MIN_CONFIDENCE, tempoBandFromBpm } from "./audioSignature";
 // ----------------- base personality (12 mood archetypes) -----------------
 export type MoodKey =
   | "warm" | "nostalgic" | "dreamy" | "euphoric" | "romantic" | "melancholy"
-  | "dark" | "cinematic" | "coastal" | "intimate" | "mysterious" | "energetic";
+  | "dark" | "cinematic" | "coastal" | "intimate" | "mysterious" | "energetic"
+  | "neutral";
 
 export type PaletteKey = MoodKey;
 
@@ -129,6 +130,16 @@ const BASE: Record<MoodKey, Omit<AuraPersonality, "label" | "key">> = {
     particleCount:26, speed:1.6, hueShift:10,
     phrases:{ tone:["energetic","kinetic","live-wire"], color:["citrus and magenta","hot orange and electric pink","high-voltage warmth"], edge:["a crackling halo","edges that flare with the beat","a sharp bright rim"], motion:["fast rhythmic pulses","kinetic bursts","a relentless heartbeat"] },
   },
+  // Sound-derived fallback when the artist continues without mood words.
+  // Never shown as a mood label.
+  neutral: {
+    stops:["oklch(0.72 0.04 250)","oklch(0.62 0.05 230)","oklch(0.55 0.04 280)","oklch(0.48 0.03 220)","oklch(0.72 0.04 250)"],
+    swatches:["#C5CDD6","#8A97A6","#5C6B7A","#D9C7B0"],
+    glow:"oklch(0.7 0.04 240 / 0.45)", atmosphere:"oklch(0.4 0.03 240 / 0.28)",
+    shape:"round", motion:"breathe", texture:"smooth", particle:"dust",
+    particleCount:12, speed:0.75, hueShift:0,
+    phrases:{ tone:["open","measured","present"], color:["slate and pearl","quiet silver light","soft uncolored air"], edge:["a quiet rim","soft unforced edges","a low halo"], motion:["a steady breath","even drift","measured pulse"] },
+  },
 };
 
 export const PERSONALITIES: Record<MoodKey, AuraPersonality> = Object.fromEntries(
@@ -239,7 +250,7 @@ export const PALETTES: Record<string, AuraPersonality> = new Proxy(
 
 export function personalityFromMoods(moods: string[]): MoodKey {
   for (const m of moods) { const k = MOOD_LABEL_TO_KEY[m]; if (k) return k; }
-  return "warm";
+  return moods.length === 0 ? "neutral" : "warm";
 }
 export const paletteFromMoods = personalityFromMoods;
 
@@ -410,18 +421,45 @@ export function colorWordsToHex(text: string): string[] {
   return out;
 }
 
+export type SoundMeasurements = {
+  bass?: number | null;
+  mid?: number | null;
+  treble?: number | null;
+  brightness?: number | null;
+};
+
+function soundNeutralColors(sound?: SoundMeasurements | null): string[] {
+  const bass = sound?.bass;
+  const mid = sound?.mid;
+  const treble = sound?.treble;
+  const bright = sound?.brightness;
+  if (bass == null && mid == null && treble == null && bright == null) {
+    return ["#C5CDD6", "#8A97A6", "#5C6B7A", "#D9C7B0"];
+  }
+  const b = bass ?? 0.33;
+  const m = mid ?? 0.34;
+  const t = treble ?? 0.33;
+  const br = bright ?? 0.45;
+  const primary = mixHex("#5C6B7A", "#C5CDD6", Math.min(1, br * 0.8 + t * 0.3));
+  const secondary = mixHex("#3E4A58", "#8A97A6", Math.min(1, m));
+  const accent = mixHex("#6A7380", b > m ? "#7A6A62" : "#A8B4C0", 0.55);
+  const pearl = mixHex("#D9C7B0", "#E8EEF2", Math.min(1, t + 0.2));
+  return [primary, secondary, accent, pearl];
+}
+
 function buildPalette(
   moods: string[],
   keyProfile: KeyProfile | null,
   seed: number,
   influence?: UserColorInfluence | null,
+  sound?: SoundMeasurements | null,
 ): AuraPalette {
   const moodColors: string[] = [];
   for (const m of moods) {
     const t = MOOD_TRAITS[m]; if (!t) continue;
     moodColors.push(...t.colors);
   }
-  if (moodColors.length === 0) moodColors.push("#7C8AB8","#5C5E94","#F4C2A1","#E48498");
+  if (moodColors.length === 0) moodColors.push(...soundNeutralColors(sound));
   const keyColors = keyProfile?.colors ?? [];
   const pickIdx = (arr:string[], i:number) => arr[((seed>>>i)|0) % arr.length];
   const pA = pickIdx(moodColors, 1);
@@ -1015,8 +1053,10 @@ export function generateAura(input: {
   bpm?: number | null;
   /** Measured spectral fullness 0..1. */
   densityScore?: number | null;
+  /** Band measurements used only when no mood words are chosen. */
+  sound?: SoundMeasurements | null;
 }): AuraProfile {
-  const baseKey = personalityFromMoods(input.moods);
+  const baseKey = input.moods.length === 0 ? "neutral" : personalityFromMoods(input.moods);
   const measured = !!input.signature;
   const seedKey = measured ? `sig:${input.signature}` : input.id || `${input.artist}-${input.title}`;
   const seed = hash(seedKey);
@@ -1036,7 +1076,7 @@ export function generateAura(input: {
       : keyFor(seedKey, baseKey);
   const kp = detected ?? (keyUncertain ? null : resolveKeyProfile(musicalKey));
 
-  const colors = buildPalette(input.moods, kp, seed, input.userColorInfluence ?? null);
+  const colors = buildPalette(input.moods, kp, seed, input.userColorInfluence ?? null, input.sound ?? null);
   const tempoBand = input.bpm != null ? tempoBandFromBpm(input.bpm) : tempoBandFor(energy);
   const influence = input.userColorInfluence ?? null;
   const colorGuided = !!(influence && influence.mode !== "surprise" && (
