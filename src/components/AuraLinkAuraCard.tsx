@@ -20,13 +20,15 @@ function fmt(t: number) {
 
 type Props = {
   aura: SavedAura;
-  variant?: "hero" | "list";
+  variant?: "hero" | "list" | "queue";
   themeAccent: string;
   themeButtonBg: string;
   themeGlow: string;
   /** When set and !== aura.id, this card pauses itself. */
   playingId: string | null;
   onPlayingChange: (id: string | null) => void;
+  selected?: boolean;
+  onSelect?: () => void;
 };
 
 export function AuraLinkAuraCard({
@@ -37,6 +39,8 @@ export function AuraLinkAuraCard({
   themeGlow,
   playingId,
   onPlayingChange,
+  selected = false,
+  onSelect,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const { analyserRef, metricsRef, ensureGraph, resume } = useAudioAnalyser(audioRef);
@@ -49,6 +53,7 @@ export function AuraLinkAuraCard({
 
   const hasAudio = !!src && !audioError;
   const isHero = variant === "hero";
+  const isQueue = variant === "queue";
 
   // Pause if another card starts playing.
   useEffect(() => {
@@ -133,8 +138,10 @@ export function AuraLinkAuraCard({
   const light = useCursorLight<HTMLDivElement>();
 
   const containerCls = isHero
-    ? "w-full rounded-3xl p-5 sm:p-6 border border-foreground/15 flex flex-col items-center gap-5 lift cursor-light"
-    : "group block w-full rounded-2xl p-3 border border-foreground/15 hover:border-foreground/35 lift cursor-light";
+    ? "w-full max-w-full rounded-3xl p-5 sm:p-6 border border-foreground/15 flex flex-col items-center gap-5 lift cursor-light"
+    : isQueue
+      ? "group block w-full max-w-full rounded-2xl p-2.5 border text-left transition-colors"
+      : "group block w-full rounded-2xl p-3 border border-foreground/15 hover:border-foreground/35 lift cursor-light";
 
   return (
     <div
@@ -142,17 +149,20 @@ export function AuraLinkAuraCard({
       onPointerMove={light.onPointerMove}
       onPointerLeave={light.onPointerLeave}
       className={containerCls}
+      data-testid={isHero ? "featured-hero" : isQueue ? `track-queue-item-${aura.id}` : undefined}
+      data-core-shape={aura.coreShape ?? "sphere"}
       style={{
         background: themeButtonBg,
         boxShadow: themeGlow,
         color: themeAccent,
+        borderColor: isQueue ? (selected ? themeAccent : undefined) : undefined,
         ["--surface-light" as string]: `color-mix(in oklab, ${themeAccent} 18%, transparent)`,
       }}
     >
-      {src && !audioError && (
+      {src && !audioError && !isQueue && (
         <audio ref={audioRef} src={src} preload="metadata" crossOrigin="anonymous" />
       )}
-      {audioError && (
+      {audioError && !isQueue && (
         <div className="text-[10px] uppercase tracking-[0.24em] opacity-60">Audio unavailable</div>
       )}
 
@@ -177,11 +187,19 @@ export function AuraLinkAuraCard({
               audioAnalysisData={hasAudio ? { analyser: analyserRef, metricsRef } : undefined}
             />
           </div>
-          <div className="text-center">
+          <div className="text-center min-w-0 max-w-full">
             <div className="text-[10px] uppercase tracking-[0.28em] opacity-70">{aura.auraName}</div>
             <div className="mt-1 text-base font-medium truncate max-w-[280px]">{aura.trackTitle}</div>
             {aura.artistName && (
               <div className="text-xs opacity-70 truncate max-w-[280px]">{aura.artistName}</div>
+            )}
+            {aura.songNote && (
+              <p
+                className="mt-2 text-xs leading-relaxed opacity-80 max-w-[280px] mx-auto"
+                data-testid="featured-artist-note"
+              >
+                {aura.songNote}
+              </p>
             )}
           </div>
 
@@ -233,6 +251,37 @@ export function AuraLinkAuraCard({
             Open Aura <ArrowUpRight className="h-4 w-4" />
           </Link>
         </>
+      ) : isQueue ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          className="flex w-full min-w-0 items-center gap-3 text-left"
+          aria-pressed={selected}
+          aria-label={`Play ${aura.trackTitle} in the featured player`}
+        >
+          <div className="shrink-0">
+            <Aurascope
+              aura={{
+                id: aura.id,
+                palette: aura.palette,
+                seed: aura.seed,
+                auraName: aura.auraName,
+                colors: aura.colors,
+                coreShape: aura.coreShape,
+              }}
+              size="mini"
+              mode="minimal"
+              showLabel={false}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium truncate">{aura.trackTitle}</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate">
+              {aura.auraName}
+              {selected ? " · Featured" : ""}
+            </div>
+          </div>
+        </button>
       ) : (
         <Link to="/aura/$id" params={{ id: aura.id }} className="block">
           <div className="flex items-center gap-3 text-left">

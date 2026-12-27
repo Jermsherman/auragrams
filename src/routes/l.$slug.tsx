@@ -2,17 +2,25 @@ import { createFileRoute, useLoaderData, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { AuraLinkView } from "@/components/AuraLinkView";
+import { AuraLinkView, type AuraLinkSocialContext } from "@/components/AuraLinkView";
 import type { AuraLinkPage } from "@/lib/auralink";
-import { getAuraLinkBySlug } from "@/lib/auralinkService";
+import { getAuraLinkBySlug, loadPublicAuraLinkAuras } from "@/lib/auralinkService";
 import { trackPageEvent } from "@/lib/analytics";
-import { mapAuraRowToSaved, getShareableAuras, hydratePublicAuraAudioUrls } from "@/lib/cloudAura";
 import type { SavedAura } from "@/lib/farm";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  getFollowState,
+  getPublicProfilesByIds,
+  toggleFollow,
+  type PublicProfile,
+} from "@/lib/social";
+
 
 type LoaderData = {
   page: AuraLinkPage | null;
   auras: SavedAura[];
+  owner: PublicProfile | null;
   seoTitle: string;
   seoDescription: string;
   ogImage?: string;
@@ -26,30 +34,23 @@ export const Route = createFileRoute("/l/$slug")({
       return {
         page: null,
         auras: [],
+        owner: null,
         seoTitle: "AuraLink — Auragram",
         seoDescription: "A music-first link page built on Auragram.",
         badgeHidden: false,
       };
     }
-    let auras: SavedAura[] = [];
-    if (page.selectedAuraIds.length) {
-      // Only public/unlisted Auras are returned — private or deleted ones are
-      // silently dropped from the page.
-      const rows = await getShareableAuras(page.selectedAuraIds);
-      auras = rows
-        .filter((row) => row.status === "public" || row.status === "unlisted")
-        .map((row) => {
-          const saved = mapAuraRowToSaved(row);
-          // Public AuraLink payloads never carry the private storage path.
-          return { ...saved, audioStoragePath: undefined };
-        });
-      await hydratePublicAuraAudioUrls(auras);
-    }
+    const auras = page.selectedAuraIds.length ? await loadPublicAuraLinkAuras(page) : [];
+    const owners = page.userId
+      ? await getPublicProfilesByIds([page.userId]).catch(() => ({}) as Record<string, PublicProfile>)
+      : {};
+    const owner = page.userId ? owners[page.userId] ?? null : null;
     const { data: hidden } = await supabase.rpc("auralink_badge_hidden", { _page_id: page.id });
     const artist = page.artistName || page.title || "Artist";
     return {
       page,
       auras,
+      owner,
       seoTitle: page.seoTitle || `${artist} — Music & Links | Auragram`,
       seoDescription:
         page.seoDescription ||
@@ -106,8 +107,11 @@ export const Route = createFileRoute("/l/$slug")({
 });
 
 function PublicAuraLink() {
-  const { page, auras, badgeHidden } = useLoaderData({ from: "/l/$slug" });
+  const { page, auras, owner, badgeHidden } = useLoaderData({ from: "/l/$slug" });
+  const { profile: viewer } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const [follow, setFollow] = useState({ followers: 0, following: 0, isFollowing: false });
+  const [busy, setBusy] = useState(false);
   const viewTracked = useRef(false);
   useEffect(() => setMounted(true), []);
 
@@ -118,6 +122,19 @@ function PublicAuraLink() {
       trackPageEvent(page.id, "view");
     }
   }, [page]);
+
+  useEffect(() => {
+    if (!owner?.id) return;
+    let cancelled = false;
+    getFollowState(owner.id, viewer?.id)
+      .then((state) => {
+        if (!cancelled) setFollow(state);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [owner?.id, viewer?.id]);
 
   if (page === null) {
     return (
@@ -153,8 +170,47 @@ function PublicAuraLink() {
     }
   };
 
+  const onFollow = async () => {
+    if (!owner?.id) return;
+    if (!viewer?.id) {
+      toast("Sign in to follow artists.");
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    const next = !follow.isFollowing;
+    setFollow((s) => ({
+      ...s,
+      isFollowing: next,
+      followers: Math.max(0, s.followers + (next ? 1 : -1)),
+    }));
+    try {
+      await toggleFollow(viewer.id, owner.id, !next);
+    } catch {
+      setFollow((s) => ({
+        ...s,
+        isFollowing: !next,
+        followers: Math.max(0, s.followers + (next ? -1 : 1)),
+      }));
+      toast.error("Couldn't update follow — try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const social: AuraLinkSocialContext | undefined = owner
+    ? {
+        username: owner.username,
+        followers: follow.followers,
+        following: follow.following,
+        isFollowing: follow.isFollowing,
+        isSelf: viewer?.id === owner.id,
+        onFollow,
+      }
+    : undefined;
+
   return (
-    <div className="min-h-screen relative">
+    <div className="relative min-h-screen overflow-x-hidden">
       {mounted && (
         <button
           onClick={share}
@@ -169,6 +225,7 @@ function PublicAuraLink() {
         auras={auras}
         viralFooter
         hideBadge={badgeHidden}
+        social={social}
         onEvent={(t) => trackPageEvent(page.id, t)}
       />
     </div>
