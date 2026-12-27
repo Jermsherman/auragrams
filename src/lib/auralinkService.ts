@@ -12,6 +12,8 @@ import type {
   AuraLinkThemePreset,
 } from "./auralink";
 import { slugify } from "./auralink";
+import { isAuraLinkPublicEligible } from "./auraLinkEligibility";
+import type { AuraStatus } from "./auraStatus";
 
 type Row = {
   id: string;
@@ -147,8 +149,45 @@ export async function ensureUniqueSlug(base: string, ignoreId?: string): Promise
   return `${start}-${Date.now().toString(36)}`;
 }
 
+/** Keep only songs fans can actually load on a public AuraLink. */
+export async function sanitizeAuraLinkSongIds(
+  profileId: string,
+  selectedIds: string[],
+): Promise<string[]> {
+  const unique = Array.from(new Set(selectedIds.filter(Boolean)));
+  if (!unique.length) return [];
+  const { data, error } = await supabase
+    .from("auras")
+    .select("id,status,user_id")
+    .eq("user_id", profileId)
+    .in("id", unique);
+  if (error) throw error;
+  const eligible = new Set(
+    ((data ?? []) as Array<{ id: string; status: AuraStatus | null }>)
+      .filter((row) => isAuraLinkPublicEligible(row.status))
+      .map((row) => row.id),
+  );
+  return selectedIds.filter((id) => eligible.has(id));
+}
+
+async function withEligibleSongs(
+  profileId: string,
+  page: AuraLinkPage,
+): Promise<AuraLinkPage> {
+  const selectedAuraIds = await sanitizeAuraLinkSongIds(profileId, page.selectedAuraIds ?? []);
+  if (page.mode === "auras" && selectedAuraIds.length === 0) {
+    throw new Error("A public AuraLink needs at least one unlisted or public song.");
+  }
+  const featuredAuraId =
+    page.featuredAuraId && selectedAuraIds.includes(page.featuredAuraId)
+      ? page.featuredAuraId
+      : selectedAuraIds[0];
+  return { ...page, selectedAuraIds, featuredAuraId };
+}
+
 export async function saveAuraLink(profileId: string, page: AuraLinkPage): Promise<AuraLinkPage> {
-  const row = pageToRow(page, profileId);
+  const eligible = await withEligibleSongs(profileId, page);
+  const row = pageToRow(eligible, profileId);
   const { data, error } = await supabase
     .from("auralinks")
     .insert(row)
@@ -171,8 +210,20 @@ export async function updateAuraLink(
   if (patch.description !== undefined) rp.description = patch.description ?? null;
   if (patch.profileImageUrl !== undefined) rp.profile_image_url = patch.profileImageUrl ?? null;
   if (patch.mode !== undefined) rp.mode = patch.mode;
-  if (patch.selectedAuraIds !== undefined) rp.selected_aura_ids = patch.selectedAuraIds;
-  if (patch.featuredAuraId !== undefined) rp.featured_aura_id = patch.featuredAuraId ?? null;
+  if (patch.selectedAuraIds !== undefined) {
+    const selectedAuraIds = await sanitizeAuraLinkSongIds(profileId, patch.selectedAuraIds);
+    rp.selected_aura_ids = selectedAuraIds;
+    if (patch.featuredAuraId !== undefined) {
+      rp.featured_aura_id =
+        patch.featuredAuraId && selectedAuraIds.includes(patch.featuredAuraId)
+          ? patch.featuredAuraId
+          : (selectedAuraIds[0] ?? null);
+    } else if (patch.selectedAuraIds.length && selectedAuraIds.length === 0 && patch.mode === "auras") {
+      throw new Error("A public AuraLink needs at least one unlisted or public song.");
+    }
+  } else if (patch.featuredAuraId !== undefined) {
+    rp.featured_aura_id = patch.featuredAuraId ?? null;
+  }
   if (patch.streamingLinks !== undefined) rp.streaming_links = patch.streamingLinks;
   if (patch.socialLinks !== undefined) rp.social_links = patch.socialLinks;
   if (patch.customLinks !== undefined) rp.custom_links = patch.customLinks;

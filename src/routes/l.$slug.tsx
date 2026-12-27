@@ -36,7 +36,9 @@ export const Route = createFileRoute("/l/$slug")({
       // Only public/unlisted Auras are returned — private or deleted ones are
       // silently dropped from the page.
       const rows = await getShareableAuras(page.selectedAuraIds);
-      auras = rows.map(mapAuraRowToSaved);
+      auras = rows
+        .filter((row) => row.status === "public" || row.status === "unlisted")
+        .map(mapAuraRowToSaved);
       await hydratePublicAuraAudioUrls(auras);
     }
     const { data: hidden } = await supabase.rpc("auralink_badge_hidden", { _page_id: page.id });

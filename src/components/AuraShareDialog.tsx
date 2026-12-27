@@ -231,6 +231,11 @@ export function AuraShareDialog({ track, insight, shareUrl, open, onOpenChange }
           {variant === "story" ? "1080×1920" : "1080×1080"} PNG · ready for
           {variant === "story" ? " Stories, Reels, TikTok" : " X, feeds"}
         </p>
+        {!shareUrl && (
+          <p className="text-center text-[11px] text-muted-foreground" data-testid="artwork-only-note">
+            Artwork only — this draft has no fan song URL.
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
