@@ -1,10 +1,11 @@
 /** @vitest-environment jsdom */
 import "./setup";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { AuraLinkView } from "@/components/AuraLinkView";
+import { getAuraPlayback } from "@/lib/audioStorage";
 import type { AuraLinkPage } from "@/lib/auralink";
 import type { SavedAura } from "@/lib/farm";
 import { readFileSync } from "node:fs";
@@ -124,9 +125,45 @@ describe("public AuraLink artist page", () => {
     expect(screen.getByTestId("track-queue-item-song-1")).toBeTruthy();
     expect(screen.getByTestId("track-queue-item-song-2")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Play Second Wave in the featured player" }));
+    await user.click(screen.getByRole("button", { name: "Select Second Wave in the featured player" }));
     expect(screen.getByTestId("featured-hero")).toHaveTextContent("Second Wave");
     expect(screen.getByTestId("featured-hero").getAttribute("data-core-shape")).toBe("cube");
+  });
+
+  it("stops the old recording and cues the selected song, including the return trip", async () => {
+    const user = userEvent.setup();
+    const first = song("song-1", { audioPublicUrl: "https://example.test/first.wav" });
+    const second = song("song-2", { audioPublicUrl: "https://example.test/second.wav" });
+    render(<AuraLinkView page={mixedPage()} auras={[first, second]} />);
+    const audio = () => screen.getByTestId("featured-hero").querySelector("audio")!;
+    const original = audio();
+    const pause = vi.spyOn(original, "pause").mockImplementation(() => {});
+    Object.defineProperty(original, "paused", { value: false });
+    fireEvent.play(original);
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+
+    await user.click(screen.getByTestId("track-queue-item-song-2").querySelector("button")!);
+    expect(audio().src).toBe(second.audioPublicUrl);
+    expect(pause).toHaveBeenCalled();
+    expect(audio().currentTime).toBe(0);
+    expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
+
+    await user.click(screen.getByTestId("track-queue-item-song-1").querySelector("button")!);
+    expect(audio().src).toBe(first.audioPublicUrl);
+    expect(audio().currentTime).toBe(0);
+  });
+
+  it("ignores a late playback URL refresh after selecting a different song", async () => {
+    const user = userEvent.setup();
+    let finish!: (result: Awaited<ReturnType<typeof getAuraPlayback>>) => void;
+    vi.mocked(getAuraPlayback).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const second = song("song-2", { audioPublicUrl: "https://example.test/second.wav" });
+    render(<AuraLinkView page={mixedPage()} auras={[song("song-1"), second]} />);
+    const audio = () => screen.getByTestId("featured-hero").querySelector("audio")!;
+    fireEvent.error(audio());
+    await user.click(screen.getByTestId("track-queue-item-song-2").querySelector("button")!);
+    await act(async () => finish({ url: "https://example.test/refreshed-first.wav" }));
+    expect(audio().src).toBe(second.audioPublicUrl);
   });
 
   it("renders music above secondary external links when music-first is saved", () => {
