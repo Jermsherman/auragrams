@@ -316,6 +316,7 @@ export function AuraLinkView({
             <Sparkles className="mr-1.5 -mt-0.5 inline h-3 w-3" /> Featured song
           </div>
           <AuraLinkAuraCard
+            key={activeAura.id}
             aura={activeAura}
             variant="hero"
             themeAccent={theme.accent}

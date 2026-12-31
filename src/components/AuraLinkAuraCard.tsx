@@ -66,6 +66,14 @@ export function AuraLinkAuraCard({
   const isHero = variant === "hero";
   const isQueue = variant === "queue";
 
+  // Detached media can keep playing after a queue selection replaces the hero.
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      if (audio && !audio.paused) audio.pause();
+    };
+  }, [hasAudio]);
+
   // Pause if another card starts playing.
   useEffect(() => {
     if (playingId && playingId !== aura.id && audioRef.current && !audioRef.current.paused) {
@@ -95,10 +103,15 @@ export function AuraLinkAuraCard({
       // A signed playback URL may have expired mid-session — ask for a fresh one once.
       if (!localAudio && !refreshedRef.current) {
         refreshedRef.current = true;
-        void getAuraPlayback(aura.id, { force: true }).then((res) => {
-          if ("url" in res) setSrc(res.url);
-          else setAudioError(true);
-        });
+        void getAuraPlayback(aura.id, { force: true })
+          .then((res) => {
+            if (audioRef.current !== a) return;
+            if ("url" in res) setSrc(res.url);
+            else setAudioError(true);
+          })
+          .catch(() => {
+            if (audioRef.current === a) setAudioError(true);
+          });
         return;
       }
       setAudioError(true);
@@ -126,6 +139,7 @@ export function AuraLinkAuraCard({
     if (!a) return;
     ensureGraph();
     await resume();
+    if (audioRef.current !== a) return;
     if (a.paused) {
       try {
         await a.play();
@@ -273,7 +287,7 @@ export function AuraLinkAuraCard({
           onClick={onSelect}
           className="flex w-full min-w-0 items-center gap-3 text-left"
           aria-pressed={selected}
-          aria-label={`Play ${aura.trackTitle} in the featured player`}
+          aria-label={`Select ${aura.trackTitle} in the featured player`}
         >
           <div className="shrink-0">
             <Aurascope
