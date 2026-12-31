@@ -184,6 +184,7 @@ describe("reliability safeguards", () => {
   });
 
   it("falls back to a static planet when the canvas cannot paint", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     render(
       <PlanetAura seed={19} colors={["#ffc37c", "#fb507d", "#7436b9"]} size={120} label="Fallback planet" />,
     );
