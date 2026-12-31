@@ -29,7 +29,7 @@ export function Footer() {
                 to="/create"
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
-                Create Aura
+                Create an Aura
               </Link>
             </li>
             <li>
@@ -37,7 +37,7 @@ export function Footer() {
                 to="/auralink/create"
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
-                Build AuraLink
+                Build an AuraLink
               </Link>
             </li>
             <li>

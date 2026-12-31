@@ -44,7 +44,7 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — Auragram" },
-      { name: "description", content: "Save your Auras, grow your Farm, and share AuraLinks." },
+      { name: "description", content: "Save your songs, keep My Auras, and share your artist page." },
     ],
   }),
   component: AuthPage,
@@ -156,17 +156,36 @@ function AuthPage() {
     }
   };
 
+  const signingUp = tab === "signup";
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative min-h-screen flex flex-col overflow-x-clip">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 opacity-70"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 0%, oklch(0.42 0.18 310 / 0.45), transparent 70%)",
+        }}
+      />
       <Nav showCta={false} />
-      <main className="flex-1 mx-auto w-full max-w-md px-5 sm:px-8 py-12 sm:py-20">
+      <main className="relative flex-1 mx-auto w-full max-w-md px-5 sm:px-8 py-12 sm:py-20">
         <div className="text-center animate-fade-up">
           <div className="inline-flex"><Logo /></div>
           <h1 className="mt-6 font-display text-3xl sm:text-4xl tracking-tight">
-            Create your <span className="text-aura-gradient">Auragram</span> account.
+            {signingUp ? (
+              <>
+                Create your <span className="text-aura-gradient">Auragram</span> account.
+              </>
+            ) : (
+              <>
+                Welcome back to <span className="text-aura-gradient">Auragram</span>.
+              </>
+            )}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            Save your Auras, grow your Farm, and share AuraLinks.
+            {signingUp
+              ? "Save your songs, keep them in My Auras, and share your artist page."
+              : "Sign in to save songs, open My Auras, and share your artist page."}
           </p>
         </div>
 
@@ -243,12 +262,12 @@ function AuthPage() {
               disabled={busy}
               className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-full h-12 text-sm font-medium text-primary-foreground bg-aura-gradient disabled:opacity-50 shadow-[0_0_40px_-12px_oklch(0.7_0.2_310/0.9)]"
             >
-              Continue <ArrowRight className="h-4 w-4" />
+              {signingUp ? "Create account" : "Sign in"} <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           <p className="mt-4 text-center text-[11px] text-muted-foreground">
-            By continuing you agree to be a respectful inhabitant of the Auragram.
+            By continuing you agree to use Auragram respectfully.
           </p>
         </div>
 

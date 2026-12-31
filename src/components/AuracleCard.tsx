@@ -116,7 +116,7 @@ export function AuracleCard({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete this Auracle?</AlertDialogTitle>
               <AlertDialogDescription>
-                The Auras inside stay in your Farm.
+                The Auras inside stay in My Auras.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

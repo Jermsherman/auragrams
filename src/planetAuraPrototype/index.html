@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auragram sphere prototype</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #090711; color: #f6f1ff; font: 15px/1.45 system-ui, sans-serif; }
+      main { width: min(980px, 100%); margin: 0 auto; padding: 20px 16px 48px; }
+      h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); margin: 0 0 8px; }
+      p { color: #c9c0d8; }
+      canvas { display: block; margin: 12px auto; touch-action: pan-y; outline: none; }
+      canvas:focus-visible { box-shadow: 0 0 0 2px #f0c27a; border-radius: 24px; }
+      .row, .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      button, label.file { cursor: pointer; background: #ffffff10; color: inherit; border: 1px solid #ffffff28; border-radius: 999px; min-height: 40px; padding: 8px 14px; }
+      button[aria-pressed="true"], button.hot { background: #f0c27a; color: #1b1020; border-color: transparent; }
+      .panel { margin-top: 18px; padding: 14px; border: 1px solid #ffffff18; border-radius: 18px; background: #ffffff08; }
+      .label { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #b7aec8; margin: 10px 0 6px; }
+      input[type="file"] { max-width: 100%; }
+      code { font-size: 12px; color: #f0c27a; word-break: break-all; }
+      .hint { font-size: 12px; color: #b7aec8; margin: 0 0 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="label">Offline prototype · sphere only</p>
+      <h1>A planet you can listen to.</h1>
+      <p>Drag to spin, tap for a ripple, or use arrow keys and space. Audio stays on this device. The built-in sample is synthesized in the browser.</p>
+      <canvas id="stage" width="520" height="520" tabindex="0" aria-label="Aura sphere. Drag sideways or use arrow keys to spin. Tap or press space to send a ripple."></canvas>
+      <p id="status"></p>
+      <p id="perf" class="label"></p>
+      <div class="row">
+        <button id="play" class="hot" type="button">Play sample</button>
+        <button id="stop" type="button">Stop</button>
+        <label class="file">Try a local file <input id="file" type="file" accept="audio/*" /></label>
+      </div>
+      <div class="panel">
+        <div class="label">Looks</div>
+        <div class="group">
+          <button type="button" data-look="sunset">Sunset</button>
+          <button type="button" data-look="glacier">Glacier</button>
+          <button type="button" data-look="violet">Violet</button>
+        </div>
+        <div class="label">Finish</div>
+        <p class="hint">Surface, ring, glow, and motion. A look sets all four.</p>
+        <div class="label">Surface</div>
+        <div class="group">
+          <button type="button" data-layer="surface" data-value="marbled">Marbled</button>
+          <button type="button" data-layer="surface" data-value="glassy">Glassy</button>
+          <button type="button" data-layer="surface" data-value="smoky">Smoky</button>
+        </div>
+        <div class="label">Ring</div>
+        <div class="group">
+          <button type="button" data-layer="ring" data-value="off">Off</button>
+          <button type="button" data-layer="ring" data-value="orbit">Orbit</button>
+          <button type="button" data-layer="ring" data-value="dust">Dust</button>
+        </div>
+        <div class="label">Glow</div>
+        <div class="group">
+          <button type="button" data-layer="glow" data-value="haze">Haze</button>
+          <button type="button" data-layer="glow" data-value="aurora">Aurora</button>
+          <button type="button" data-layer="glow" data-value="ember">Ember</button>
+        </div>
+        <div class="label">Motion</div>
+        <div class="group">
+          <button type="button" data-layer="motion" data-value="calm">Calm</button>
+          <button type="button" data-layer="motion" data-value="steady">Steady</button>
+          <button type="button" data-layer="motion" data-value="lively">Lively</button>
+        </div>
+        <div class="label">Reactivity</div>
+        <p class="hint">Low end drives the halo. Midrange lights the inside. Highs bring out surface detail. Attacks send a short ripple. The ring traces the waveform.</p>
+        <div class="label">Waveform · ring</div>
+        <div class="group" data-react="waveform"></div>
+        <div class="label">Bass · halo</div>
+        <div class="group" data-react="bass"></div>
+        <div class="label">Midrange · inner light</div>
+        <div class="group" data-react="mids"></div>
+        <div class="label">Highs · surface detail</div>
+        <div class="group" data-react="highs"></div>
+        <div class="label">Attacks · ripple</div>
+        <div class="group" data-react="attacks"></div>
+        <div class="label">Layer settings</div>
+        <code id="json"></code>
+      </div>
+    </main>
+    <script>
+      /* PROTOTYPE_SCRIPT */
+    </script>
+  </body>
+</html>

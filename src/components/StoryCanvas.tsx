@@ -3,6 +3,7 @@ import { Aurascope } from "./Aurascope";
 import mark from "@/assets/auragram-mark.png";
 import { PALETTES, type PaletteKey, type AuraPalette } from "@/lib/aura";
 import { normalizeCoreShape, type CoreShape } from "@/lib/coreShape";
+import type { VisualStyle } from "@/lib/visualStyle";
 
 type Props = {
   title: string;
@@ -12,10 +13,11 @@ type Props = {
   colors?: AuraPalette;
   platformName?: string;
   coreShape?: CoreShape | unknown;
+  visualStyle?: VisualStyle;
 };
 
 export const StoryCanvas = forwardRef<HTMLDivElement, Props>(function StoryCanvas(
-  { title, artist, mood, palette, colors, platformName, coreShape },
+  { title, artist, mood, palette, colors, platformName, coreShape, visualStyle },
   ref,
 ) {
   const p = PALETTES[palette];
@@ -43,10 +45,11 @@ export const StoryCanvas = forwardRef<HTMLDivElement, Props>(function StoryCanva
 
       <div className="absolute inset-0 grid place-items-center px-8">
         <Aurascope
-          aura={{ palette, colors, auraName: title, artistName: artist, coreShape: normalizeCoreShape(coreShape) }}
+          aura={{ palette, colors, auraName: title, artistName: artist, coreShape: normalizeCoreShape(coreShape), visualStyle }}
           size="large"
           mode="minimal"
           showLabel={false}
+          animate={false}
           className="w-[78%]"
         />
       </div>

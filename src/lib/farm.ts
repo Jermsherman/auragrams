@@ -5,6 +5,7 @@ import type { Track, Provider } from "./tracks";
 import type { PaletteKey, AuraPalette, PitchCenter, UserColorInfluence } from "./aura";
 import { normalizeCoreShape, type CoreShape } from "./coreShape";
 import { persistableMoodTags } from "./moodGroups";
+import { readArtworkBackup, readVisualStyle, type ArtworkBackup, type VisualStyle } from "./visualStyle";
 
 export type SourceType = "upload" | "platform_link" | "external_link" | "raw_recording";
 
@@ -63,11 +64,18 @@ export type SavedAura = {
   audioIdentity?: import("./audioSignature").AudioIdentity;
   songNote?: string;
   coreShape?: CoreShape;
+  visualStyle?: VisualStyle;
+  previousArtwork?: ArtworkBackup;
   soundMeasurements?: { bass?: number; mid?: number; treble?: number; brightness?: number };
 };
 
 function hydrateSaved(a: SavedAura): SavedAura {
-  return { ...a, coreShape: normalizeCoreShape(a.coreShape) };
+  return {
+    ...a,
+    coreShape: normalizeCoreShape(a.coreShape),
+    visualStyle: readVisualStyle(a.visualStyle),
+    previousArtwork: a.previousArtwork ? readArtworkBackup(a.previousArtwork) : a.previousArtwork,
+  };
 }
 
 const KEY = "auragram_farm_auras";
@@ -82,7 +90,11 @@ function read(): Record<string, SavedAura> {
 }
 
 function write(map: Record<string, SavedAura>) {
-  localStorage.setItem(KEY, JSON.stringify(map));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(map));
+  } catch {
+    throw new Error("Could not save this Aura on this device. Free some storage and try again.");
+  }
 }
 
 export function getSavedAuras(): SavedAura[] {
@@ -230,6 +242,8 @@ function saveAuraFromTrackInternal(t: Track, persist: boolean, clearAudio = fals
     audioIdentity: t.audioIdentity,
     songNote: t.songNote,
     coreShape: normalizeCoreShape(t.coreShape),
+    visualStyle: readVisualStyle(t.visualStyle),
+    previousArtwork: t.previousArtwork ? readArtworkBackup(t.previousArtwork) : t.previousArtwork,
     soundMeasurements: t.soundMeasurements,
   };
 

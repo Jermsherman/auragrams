@@ -26,6 +26,7 @@ import {
   timestampSongShareUrl,
 } from "@/lib/songShare";
 import { formatSongClock, songTimestampShareSeconds } from "@/lib/songTimestamp";
+import { waitForArtworkReady } from "@/lib/artworkReady";
 
 type ShareAction = "song" | "artist" | "moment" | "artwork";
 
@@ -88,6 +89,8 @@ export function AuraShareDialog({
 
   const capture = async (): Promise<Blob | null> => {
     if (!ref.current) return null;
+    const ready = await waitForArtworkReady(ref.current);
+    if (!ready) throw new Error("artwork visual missing");
     const dataUrl = await toPng(ref.current, {
       cacheBust: true,
       pixelRatio: 1,
@@ -102,7 +105,11 @@ export function AuraShareDialog({
   const download = async () => {
     setBusy("download");
     try {
-      const blob = await capture();
+      let blob = await capture();
+      if (!blob) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        blob = await capture();
+      }
       if (!blob) throw new Error("capture failed");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -113,7 +120,7 @@ export function AuraShareDialog({
       toast.success("Aura card saved");
     } catch (e) {
       console.error(e);
-      toast.error("Couldn't export — try a screenshot instead");
+      toast.error("Couldn't export the artwork. The planet or orb was not ready — try again.");
     } finally {
       setBusy(null);
     }
@@ -234,7 +241,7 @@ export function AuraShareDialog({
               active={selectedAction === "artist"}
               icon={<Link2 className="h-4 w-4" />}
               label={artistUrl ? "Share artist page" : "Create artist page"}
-              hint={artistUrl ? "Share the AuraLink" : "Publish an artist page"}
+              hint={artistUrl ? "Share the artist page" : "Publish an artist page"}
               onClick={() => setAction("artist")}
             />
           )}
@@ -253,7 +260,7 @@ export function AuraShareDialog({
             active={selectedAction === "artwork"}
             icon={<ImageIcon className="h-4 w-4" />}
             label="Save artwork"
-            hint="Export the Aura card"
+            hint="Save an image of this song"
             onClick={() => setAction("artwork")}
           />
         </div>
@@ -288,7 +295,7 @@ export function AuraShareDialog({
           {selectedAction === "artist" && (
             <div className="space-y-3" data-testid="share-artist-panel">
               <p className="text-sm text-muted-foreground">
-                The artist page is the AuraLink at /l/slug. It is a different link from the song page.
+                The artist page is a different link from the song page.
               </p>
               {artistUrl ? (
                 <div className="space-y-2">
@@ -448,6 +455,7 @@ export function AuraShareDialog({
                     shareUrl={confirmedShareUrl ?? null}
                     auraStatus={auraStatus ?? null}
                     coreShape={track.coreShape}
+                    visualStyle={track.visualStyle}
                   />
                 </div>
               </div>

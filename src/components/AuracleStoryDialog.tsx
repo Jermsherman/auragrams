@@ -14,6 +14,7 @@ import { Aurascope } from "./Aurascope";
 import mark from "@/assets/auragram-mark.png";
 import { getMembers, PROJECT_TYPE_LABELS, type Auracle } from "@/lib/auracle";
 import { getPersonality } from "@/lib/aura";
+import { waitForArtworkReady } from "@/lib/artworkReady";
 
 export function AuracleStoryDialog({
   auracle,
@@ -32,6 +33,8 @@ export function AuracleStoryDialog({
     if (!ref.current) return;
     setBusy(true);
     try {
+      const ready = await waitForArtworkReady(ref.current);
+      if (!ready) throw new Error("artwork visual missing");
       const dataUrl = await toPng(ref.current, {
         cacheBust: true,
         pixelRatio: 2,
@@ -44,7 +47,7 @@ export function AuracleStoryDialog({
       toast.success("Story saved");
     } catch (e) {
       console.error(e);
-      toast.error("Couldn't export — try a screenshot instead");
+      toast.error("Couldn't export the artwork. The planet or orb was not ready — try again.");
     } finally {
       setBusy(false);
     }

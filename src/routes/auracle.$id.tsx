@@ -37,7 +37,7 @@ export const Route = createFileRoute("/auracle/$id")({
       {
         name: "description",
         content:
-          "Explore this living music project on Auragram — a curated collection of unique Auras and sonic identities.",
+          "A collection of songs and Auras grouped as one project on Auragram.",
       },
       { property: "og:title", content: "Auracle Project — Auragram" },
       {
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/auracle/$id")({
           to="/farm"
           className="mt-6 inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm bg-aura-gradient text-primary-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Farm
+          <ArrowLeft className="h-4 w-4" /> Back to My Auras
         </Link>
       </div>
     </div>
@@ -135,7 +135,7 @@ function AuraclePage() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete this Auracle?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  The Auras inside stay in your Farm.
+                  The Auras inside stay in My Auras.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -217,7 +217,7 @@ function AuraclePage() {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <Aurascope
-                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle, coreShape: m.coreShape }}
+                    aura={{ palette: m.palette, seed: m.seed, auraName: m.auraName, trackTitle: m.trackTitle, coreShape: m.coreShape, visualStyle: m.visualStyle }}
                     size="mini"
                     mode="minimal"
                   />

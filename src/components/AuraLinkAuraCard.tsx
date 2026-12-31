@@ -11,6 +11,12 @@ import { useAudioAnalyser } from "@/hooks/useAudioAnalyser";
 import type { SavedAura } from "@/lib/farm";
 import { getAuraPlayback } from "@/lib/audioStorage";
 
+/** Hide a second title when the Aura name repeats the song title. */
+export function distinctAuraLabel(auraName: string | undefined, trackTitle: string): string | null {
+  if (!auraName || auraName === trackTitle) return null;
+  return auraName;
+}
+
 function fmt(t: number) {
   if (!isFinite(t) || t <= 0) return "0:00";
   const m = Math.floor(t / 60);
@@ -29,6 +35,9 @@ type Props = {
   onPlayingChange: (id: string | null) => void;
   selected?: boolean;
   onSelect?: () => void;
+  /** Sample pages keep playback local and do not open a song URL. */
+  songLinks?: boolean;
+  localAudio?: boolean;
 };
 
 export function AuraLinkAuraCard({
@@ -41,6 +50,8 @@ export function AuraLinkAuraCard({
   onPlayingChange,
   selected = false,
   onSelect,
+  songLinks = true,
+  localAudio = false,
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const { analyserRef, metricsRef, ensureGraph, resume } = useAudioAnalyser(audioRef);
@@ -82,7 +93,7 @@ export function AuraLinkAuraCard({
     const onError = () => {
       setPlaying(false);
       // A signed playback URL may have expired mid-session — ask for a fresh one once.
-      if (!refreshedRef.current) {
+      if (!localAudio && !refreshedRef.current) {
         refreshedRef.current = true;
         void getAuraPlayback(aura.id, { force: true }).then((res) => {
           if ("url" in res) setSrc(res.url);
@@ -106,7 +117,7 @@ export function AuraLinkAuraCard({
       a.removeEventListener("ended", onEnded);
       a.removeEventListener("error", onError);
     };
-  }, [aura.id, aura.audioDurationSeconds, onPlayingChange]);
+  }, [aura.id, aura.audioDurationSeconds, localAudio, onPlayingChange]);
 
   const toggle = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -179,6 +190,7 @@ export function AuraLinkAuraCard({
                 auraName: aura.auraName,
                 colors: aura.colors,
                 coreShape: aura.coreShape,
+                visualStyle: aura.visualStyle,
               }}
               size={auraSize}
               mode="minimal"
@@ -188,7 +200,9 @@ export function AuraLinkAuraCard({
             />
           </div>
           <div className="text-center min-w-0 max-w-full">
-            <div className="text-[10px] uppercase tracking-[0.28em] opacity-70">{aura.auraName}</div>
+            {distinctAuraLabel(aura.auraName, aura.trackTitle) && (
+              <div className="text-[10px] uppercase tracking-[0.28em] opacity-70">{aura.auraName}</div>
+            )}
             <div className="mt-1 text-base font-medium truncate max-w-[280px]">{aura.trackTitle}</div>
             {aura.artistName && (
               <div className="text-xs opacity-70 truncate max-w-[280px]">{aura.artistName}</div>
@@ -242,14 +256,16 @@ export function AuraLinkAuraCard({
             </div>
           )}
 
-          <Link
-            to="/aura/$id"
-            params={{ id: aura.id }}
-            className="inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm font-medium border border-foreground/20 hover:border-foreground/40 transition-colors"
-            style={{ color: themeAccent }}
-          >
-            Open Aura <ArrowUpRight className="h-4 w-4" />
-          </Link>
+          {songLinks && (
+            <Link
+              to="/aura/$id"
+              params={{ id: aura.id }}
+              className="inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm font-medium border border-foreground/20 hover:border-foreground/40 transition-colors"
+              style={{ color: themeAccent }}
+            >
+              Open Aura <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          )}
         </>
       ) : isQueue ? (
         <button
@@ -268,6 +284,7 @@ export function AuraLinkAuraCard({
                 auraName: aura.auraName,
                 colors: aura.colors,
                 coreShape: aura.coreShape,
+                visualStyle: aura.visualStyle,
               }}
               size="mini"
               mode="minimal"
@@ -276,10 +293,12 @@ export function AuraLinkAuraCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium truncate">{aura.trackTitle}</div>
-            <div className="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate">
-              {aura.auraName}
-              {selected ? " · Featured" : ""}
-            </div>
+            {(selected || distinctAuraLabel(aura.auraName, aura.trackTitle)) && (
+              <div className="text-[10px] uppercase tracking-[0.2em] opacity-70 truncate">
+                {distinctAuraLabel(aura.auraName, aura.trackTitle) ?? ""}
+                {selected ? `${distinctAuraLabel(aura.auraName, aura.trackTitle) ? " · " : ""}Featured` : ""}
+              </div>
+            )}
           </div>
         </button>
       ) : (
@@ -296,6 +315,7 @@ export function AuraLinkAuraCard({
                   auraName: aura.auraName,
                   colors: aura.colors,
                   coreShape: aura.coreShape,
+                  visualStyle: aura.visualStyle,
                 }}
                 size="mini"
                 mode="minimal"
@@ -305,9 +325,11 @@ export function AuraLinkAuraCard({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] uppercase tracking-[0.22em] opacity-70 truncate">
-                {aura.auraName}
-              </div>
+              {distinctAuraLabel(aura.auraName, aura.trackTitle) && (
+                <div className="text-[10px] uppercase tracking-[0.22em] opacity-70 truncate">
+                  {aura.auraName}
+                </div>
+              )}
               <div className="text-sm font-medium truncate">{aura.trackTitle}</div>
               {hasAudio && (
                 <div className="mt-1.5 flex items-center gap-2">

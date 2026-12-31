@@ -10,7 +10,7 @@ export const Route = createFileRoute("/for-artists")({
       {
         name: "description",
         content:
-          "Auragram handles the parts of music you don't want to do. Every track gets a playable Aura, a music-first AuraLink, and an assistant for the busywork.",
+          "Upload a song, shape its Aura, and share a playable song page or artist page.",
       },
       { property: "og:title", content: "Auragram for Artists" },
       {
@@ -30,33 +30,33 @@ export const Route = createFileRoute("/for-artists")({
 const BENEFITS: Array<{ Icon: typeof Palette; title: string; body: string }> = [
   {
     Icon: Palette,
-    title: "Every drop, a visual identity — no designer needed",
-    body: "Upload the mix and get a living Aura back. Every release lands with its own artwork, mood tags, and personality profile — automatically.",
+    title: "Every release gets a living Aura",
+    body: "Upload the mix and get a visual that moves with the song. You choose moods, a core shape, and the artist note people see.",
   },
   {
     Icon: ShieldCheck,
-    title: "One canonical Aura per track",
-    body: "Deterministic. Fans can't roll a different version. What you release is what everyone sees, forever.",
+    title: "The same song keeps the same Aura",
+    body: "The same file and choices make the same base look. Change moods, the core shape, or other Aura style choices when you want a different presentation.",
   },
   {
     Icon: Link2,
-    title: "AuraLink turns a release into a landing page",
-    body: "One playable page with your streaming links and the Aura playing right inside it. Built for bios, DMs, stories, and rollouts.",
+    title: "An artist page with songs people can play",
+    body: "Put playable songs next to your streaming links. Built for bios, DMs, stories, and release posts.",
   },
   {
     Icon: ScanLine,
-    title: "A shareable receipt for your fans",
-    body: "The Trait Sheet is a screenshot-ready collectible pulled from the audio itself. Free organic marketing — fans share their favorite tracks as artifacts.",
+    title: "Share the song, the page, or the artwork",
+    body: "Copy a song link, share your artist page, send someone to a moment in the track, or save artwork.",
   },
   {
     Icon: Sparkles,
-    title: "A song personality profile fans can quote",
-    body: "Every Aura ships with an AI-written cinematic story — Aura Name, Emotional DNA, Personality Traits, Listener Moment. Written from your audio, not a template.",
+    title: "Track details stay separate from your words",
+    body: "Tempo and key are estimates from the recording. Moods and the artist note are yours to keep, edit, or leave off.",
   },
   {
     Icon: Share2,
-    title: "SEO- and social-preview friendly",
-    body: "Public AuraLinks come with proper OG meta, so every share into an app, DM, or feed carries the artwork, title, and description.",
+    title: "Links that preview cleanly",
+    body: "Public song pages and artist pages include a title, description, and artwork when you share them into an app or feed.",
   },
 ];
 
@@ -74,23 +74,22 @@ function ForArtistsPage() {
             <span className="text-aura-gradient">its own living identity.</span>
           </h1>
           <p className="mt-5 text-muted-foreground text-base sm:text-lg max-w-xl mx-auto">
-            Auragram handles the parts of music you don&apos;t want to do, so
-            you can keep making music. Start with a playable Aura for every
-            track — a visual identity built from the audio itself — then share
-            it, plan around it, and let the assistant help with the rest.
+            Upload a song, shape its Aura, and share a playable page.
+            Start with one track. Save it when you are ready, then put it on
+            your artist page with the rest of your links.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               to="/create"
               className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-12 text-sm font-medium text-primary-foreground bg-aura-gradient shadow-[0_0_40px_-10px_oklch(0.7_0.2_310/0.9)]"
             >
-              Claim Your Aura <ArrowRight className="h-4 w-4" />
+              Upload a song <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               to="/auralink/create"
               className="inline-flex items-center justify-center gap-2 rounded-full px-6 h-12 text-sm font-medium glass-strong"
             >
-              <Link2 className="h-4 w-4" /> Build AuraLink
+              <Link2 className="h-4 w-4" /> Build an AuraLink
             </Link>
             <Link
               to="/pricing"

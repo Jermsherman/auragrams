@@ -34,13 +34,13 @@ export const Route = createFileRoute("/auracle/create")({
       {
         name: "description",
         content:
-          "Group Auras from your Farm into a living album, EP, playlist, or rollout.",
+          "Group Auras from My Auras into an album, EP, playlist, or rollout.",
       },
       { property: "og:title", content: "Create Auracle — Auragram" },
       {
         property: "og:description",
         content:
-          "Group Auras from your Farm into a living album, EP, playlist, or rollout.",
+          "Group Auras from My Auras into an album, EP, playlist, or rollout.",
       },
     ],
   }),
@@ -123,13 +123,13 @@ function CreateAuraclePage() {
             Create <span className="text-aura-gradient">Auracle.</span>
           </h1>
           <p className="mt-3 text-muted-foreground text-sm">
-            Save at least 2 Auras to your Farm first.
+            Save at least 2 Auras to My Auras first.
           </p>
           <Link
             to="/create"
             className="mt-6 inline-flex items-center gap-2 rounded-full px-5 h-11 text-sm font-medium text-primary-foreground bg-aura-gradient"
           >
-            Gain Aura <ArrowRight className="h-4 w-4" />
+            Create an Aura <ArrowRight className="h-4 w-4" />
           </Link>
         </main>
         <Footer />
@@ -149,7 +149,7 @@ function CreateAuraclePage() {
             Create <span className="text-aura-gradient">Auracle.</span>
           </h1>
           <p className="mt-3 text-muted-foreground">
-            Group Auras from your Farm into a living album, EP, playlist, or rollout.
+            Group Auras from My Auras into an album, EP, playlist, or rollout.
           </p>
         </div>
 
@@ -197,7 +197,7 @@ function CreateAuraclePage() {
           <div className="glass-strong rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="text-[10px] uppercase tracking-[0.24em] text-muted-foreground">
-                Select Auras from Farm
+                Select Auras from My Auras
               </div>
               <span className="text-[11px] text-muted-foreground">
                 {selected.length} selected
@@ -222,7 +222,7 @@ function CreateAuraclePage() {
                         <Check className="h-3 w-3" />
                       </span>
                     )}
-                    <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape }} size="mini" mode="minimal" />
+                    <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape, visualStyle: a.visualStyle }} size="mini" mode="minimal" />
                     <div className="w-full min-w-0 text-center">
                       <div className="text-xs font-medium truncate">{a.trackTitle}</div>
                       <div className="text-[10px] text-muted-foreground truncate">
@@ -253,7 +253,7 @@ function CreateAuraclePage() {
                       <span className="w-6 text-center text-xs text-muted-foreground tabular-nums">
                         {i + 1}
                       </span>
-                      <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape }} size="mini" mode="minimal" />
+                      <Aurascope aura={{ palette: a.palette, seed: a.seed, coreShape: a.coreShape, visualStyle: a.visualStyle }} size="mini" mode="minimal" />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm truncate">{a.trackTitle}</div>
                         <div className="text-[11px] text-muted-foreground truncate">

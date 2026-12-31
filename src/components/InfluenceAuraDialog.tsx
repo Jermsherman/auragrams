@@ -17,7 +17,19 @@ import { MoodPicker } from "@/components/MoodPicker";
 import { ColorInfluence } from "@/components/ColorInfluence";
 import { IdentitySelector } from "@/components/IdentitySelector";
 import { CoreShapeSelector } from "@/components/CoreShapeSelector";
+import { PlanetStyleControls } from "@/components/PlanetStyleControls";
+import { LookChoice } from "@/components/LookChoice";
 import { BandCustomizer } from "@/components/BandCustomizer";
+import { DEFAULT_PLANET_SETTINGS, type PlanetAuraSettings } from "@/lib/planetAura";
+import {
+  defaultOrbVisualStyle,
+  defaultPlanetVisualStyle,
+  planetSettingsFromStyle,
+  usesPlanetRenderer,
+  vividPlanetAuraColors,
+  vividPlanetPalette,
+  type VisualStyle,
+} from "@/lib/visualStyle";
 import { DEFAULT_BANDS, resolveBands, type BandsConfig } from "@/lib/auraBands";
 import { generateAura, type UserColorInfluence } from "@/lib/aura";
 import { generateAuraInputFromTrack } from "@/lib/auraInputs";
@@ -53,6 +65,15 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
   );
   const [vibeNote, setVibeNote] = useState(track.influenceSettings?.vibeNote ?? "");
   const [coreShape, setCoreShape] = useState<CoreShape>(normalizeCoreShape(track.coreShape));
+  const [visualStyle, setVisualStyle] = useState<VisualStyle | undefined>(track.visualStyle);
+  const [planetSettings, setPlanetSettings] = useState<PlanetAuraSettings>(
+    planetSettingsFromStyle(track.visualStyle),
+  );
+  const [previewNew, setPreviewNew] = useState(usesPlanetRenderer(track.visualStyle, track.coreShape));
+  const [lookId, setLookId] = useState<string | null>(null);
+  const [history, setHistory] = useState<
+    { coreShape: CoreShape; visualStyle?: VisualStyle; planetSettings: PlanetAuraSettings; previewNew: boolean; lookId: string | null }[]
+  >([]);
   const [bands, setBands] = useState<BandsConfig>(resolveBands(track.bands, DEFAULT_BANDS));
   const [hasVocals, setHasVocals] = useState(track.hasVocals !== false);
   const [identity, setIdentity] = useState<{
@@ -77,6 +98,11 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     setInfluence(track.userColorInfluence ?? DEFAULT_INFLUENCE);
     setVibeNote(track.influenceSettings?.vibeNote ?? "");
     setCoreShape(normalizeCoreShape(track.coreShape));
+    setVisualStyle(track.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
+    setPreviewNew(usesPlanetRenderer(track.visualStyle, track.coreShape));
+    setLookId(null);
+    setHistory([]);
     setBands(resolveBands(track.bands, DEFAULT_BANDS));
     setHasVocals(track.hasVocals !== false);
     setSaveError(null);
@@ -101,6 +127,16 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
 
   const previewVibe = preview.vibeDescription;
 
+  const previewPlanet = coreShape === "sphere" && (previewNew || usesPlanetRenderer(visualStyle, coreShape));
+  const previewStyle =
+    coreShape !== "sphere"
+      ? visualStyle
+      : previewPlanet
+        ? defaultPlanetVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
+        : track.visualStyle || visualStyle
+          ? defaultOrbVisualStyle({ seed: track.seed, palette: preview.palette, settings: planetSettings })
+          : undefined;
+
   const previewAura = {
     id: track.id,
     palette: preview.palette,
@@ -108,20 +144,39 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
     auraName: preview.auraName,
     trackTitle: track.title,
     artistName: track.artist,
-    colors: preview.colors,
+    colors: previewPlanet || previewStyle ? vividPlanetAuraColors(preview.colors, track.seed) ?? preview.colors : preview.colors,
     isAnonymous: identity.mode === "anonymous",
     coreShape,
     bands,
     hasVocals,
+    visualStyle: previewStyle,
+  };
+
+  const pushHistory = () => {
+    setHistory((prev) => [...prev, { coreShape, visualStyle, planetSettings, previewNew, lookId }]);
   };
 
   const handleCancel = () => {
     setCoreShape(cancelCoreShapeEdit(track));
+    setVisualStyle(track.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(track.visualStyle));
+    setPreviewNew(usesPlanetRenderer(track.visualStyle, track.coreShape));
     setSaveError(null);
     onOpenChange(false);
   };
 
+  const handleRevert = () => {
+    const backup = track.previousArtwork;
+    if (!backup) return;
+    pushHistory();
+    setCoreShape(normalizeCoreShape(backup.coreShape));
+    setVisualStyle(backup.visualStyle);
+    setPlanetSettings(planetSettingsFromStyle(backup.visualStyle));
+    setPreviewNew(usesPlanetRenderer(backup.visualStyle, backup.coreShape));
+  };
+
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     setSaveError(null);
     try {
@@ -133,7 +188,10 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         colorGuided: preview.colorGuided,
         auraName: preview.auraName,
         paletteName: preview.paletteName,
-        colors: preview.colors,
+        colors:
+          previewPlanet || previewStyle
+            ? vividPlanetAuraColors(preview.colors, track.seed) ?? preview.colors
+            : preview.colors,
         palette: preview.palette,
         description: preview.description,
         vibeDescription: finalVibe,
@@ -142,6 +200,26 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         tempoBand: preview.tempoBand,
         visibilityMode: identity.mode,
         coreShape: normalizeCoreShape(coreShape),
+        visualStyle:
+          coreShape !== "sphere"
+            ? (visualStyle ?? track.visualStyle)
+            : previewPlanet
+              ? defaultPlanetVisualStyle({
+                  seed: track.seed,
+                  palette: preview.palette,
+                  settings: planetSettings,
+                })
+              : previewStyle
+                ? defaultOrbVisualStyle({
+                    seed: track.seed,
+                    palette: preview.palette,
+                    settings: planetSettings,
+                  })
+                : undefined,
+        previousArtwork:
+          !usesPlanetRenderer(track.visualStyle, track.coreShape) && previewPlanet
+            ? { coreShape: normalizeCoreShape(track.coreShape), visualStyle: track.visualStyle }
+            : track.previousArtwork,
         bands,
         hasVocals,
         influenceSettings: {
@@ -205,6 +283,9 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
       toast.success("Aura updated.");
       onApplied?.(result.track);
       onOpenChange(false);
+    } catch {
+      setSaveError("We couldn't save this Aura. Your edits are still here — try again.");
+      toast.error("Couldn't save Aura. Try again.");
     } finally {
       setSaving(false);
     }
@@ -218,18 +299,18 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
         else onOpenChange(true);
       }}
     >
-      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 w-[calc(100vw-1.5rem)] max-w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 max-h-[90vh] overflow-x-hidden overflow-y-auto">
+      <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/60 left-1/2 flex w-[calc(100vw-1.5rem)] max-w-[min(56rem,calc(100vw-1.5rem))] -translate-x-1/2 max-h-[90vh] flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl tracking-tight">
             <span className="text-aura-gradient">Edit Aura details</span>
           </DialogTitle>
           <DialogDescription>
-            Reshape mood, core, color, vibe, and identity. Changes update the Aura everywhere.
+            Choose Orb or Planet, then reshape mood, look, vibe, and identity. Changes update the Aura everywhere.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid md:grid-cols-[1fr_220px] gap-5 mt-2">
-          <div className="space-y-5">
+        <div className="mt-2 grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_260px] md:grid-rows-1">
+          <div className="order-2 min-h-0 space-y-5 overflow-y-auto pr-1 md:order-1">
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
                 Mood
@@ -248,8 +329,69 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               )}
             </div>
 
-            <CoreShapeSelector value={coreShape} onChange={setCoreShape} />
+            <CoreShapeSelector
+              value={coreShape}
+              keepShape={track.coreShape}
+              onChange={(next) => {
+                pushHistory();
+                setCoreShape(next);
+                if (next !== "sphere") setPreviewNew(false);
+              }}
+            />
 
+            {previewPlanet && (
+              <PlanetStyleControls
+                settings={planetSettings}
+                lookId={lookId}
+                songColors={vividPlanetPalette(preview.colors, track.seed)}
+                onLook={(id, settings) => {
+                  pushHistory();
+                  setLookId(id);
+                  setPreviewNew(true);
+                  setCoreShape("sphere");
+                  setPlanetSettings(settings);
+                }}
+                onChange={(next) => {
+                  pushHistory();
+                  setLookId(null);
+                  setPlanetSettings(next);
+                  setPreviewNew(true);
+                }}
+              />
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="min-h-11 text-xs underline-offset-4 hover:underline"
+                  onClick={() => {
+                    const prev = history[history.length - 1];
+                    setHistory((stack) => stack.slice(0, -1));
+                    if (!prev) return;
+                    setCoreShape(prev.coreShape);
+                    setVisualStyle(prev.visualStyle);
+                    setPlanetSettings(prev.planetSettings);
+                    setPreviewNew(prev.previewNew);
+                    setLookId(prev.lookId);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              {track.previousArtwork && (
+                <button
+                  type="button"
+                  data-testid="revert-artwork"
+                  className="min-h-11 text-xs underline-offset-4 hover:underline"
+                  onClick={handleRevert}
+                >
+                  Revert
+                </button>
+              )}
+            </div>
+
+            {!previewPlanet && (
             <BandCustomizer
               value={bands}
               onChange={setBands}
@@ -257,6 +399,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
               hasVocals={hasVocals}
               onHasVocalsChange={setHasVocals}
             />
+            )}
 
             <div>
               <h3 className="text-[10px] uppercase tracking-[0.28em] text-muted-foreground mb-2">
@@ -296,13 +439,29 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             </div>
           </div>
 
-          <aside className="md:sticky md:top-0 md:self-start space-y-3 text-center">
+          <aside className="order-1 z-10 shrink-0 space-y-2 overflow-hidden bg-background py-2 text-center md:order-2 md:self-start" data-testid="edit-preview-pin">
             <div className="text-[10px] uppercase tracking-[0.32em] text-muted-foreground">
               Live preview
             </div>
             <div className="grid place-items-center">
-              <Aurascope aura={previewAura} size="small" mode="card" showLabel={false} spinnable />
+              <Aurascope aura={previewAura} size="medium" dimension="min(46vw, 180px)" mode="card" showLabel={false} spinnable />
             </div>
+            {coreShape === "sphere" && (
+              <LookChoice
+                value={previewPlanet ? "planet" : "orb"}
+                onChange={(next) => {
+                  pushHistory();
+                  if (next === "planet") {
+                    setPreviewNew(true);
+                    setCoreShape("sphere");
+                    setVisualStyle(defaultPlanetVisualStyle({ seed: track.seed, settings: planetSettings }));
+                  } else {
+                    setPreviewNew(false);
+                    setVisualStyle(defaultOrbVisualStyle({ seed: track.seed, settings: planetSettings }));
+                  }
+                }}
+              />
+            )}
             <div>
               <div className="font-display text-lg">
                 <span className="text-aura-gradient">{preview.auraName}</span>
@@ -355,7 +514,7 @@ export function InfluenceAuraDialog({ track, open, onOpenChange, onApplied }: Pr
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
-            Apply
+            {saveError ? "Retry save" : "Save"}
           </button>
         </div>
       </DialogContent>
